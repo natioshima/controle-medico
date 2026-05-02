@@ -213,15 +213,15 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      {/* Calendar */}
-      <div className="w-full overflow-x-auto">
-        <div style={{ minWidth: 640 }}>
+      {/* Calendar — fixed-width columns, horizontal scroll when needed */}
+      <div className="w-full overflow-x-auto pb-4">
+        <div style={{ minWidth: 1140 }}>
           {/* Column headers: Mon–Sat */}
-          <div className="grid grid-cols-6 gap-1 mb-1">
+          <div className="grid gap-2 mb-2" style={{ gridTemplateColumns: "repeat(6, minmax(180px, 1fr))" }}>
             {DAY_HEADERS.map((h) => (
               <div
                 key={h}
-                className="text-center text-xs font-semibold uppercase tracking-widest text-muted-foreground py-2"
+                className="text-center text-sm font-semibold uppercase tracking-widest text-muted-foreground py-2"
               >
                 {h}
               </div>
@@ -229,23 +229,23 @@ export default function CalendarPage() {
           </div>
 
           {/* Weeks */}
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-2">
             {weeks.map((week, wi) => (
-              <div key={wi} className="grid grid-cols-6 gap-1">
+              <div key={wi} className="grid gap-2" style={{ gridTemplateColumns: "repeat(6, minmax(180px, 1fr))" }}>
                 {week.map((day, di) => {
                   if (!day) {
                     return (
                       <div
                         key={`empty-${wi}-${di}`}
-                        className="rounded-lg bg-muted/20 border border-dashed border-muted/40 min-h-[160px]"
+                        className="rounded-xl bg-muted/20 border border-dashed border-muted/40"
+                        style={{ minHeight: 180 }}
                       />
                     );
                   }
 
                   const dateStr = format(day, "yyyy-MM-dd");
                   const isToday = isSameDay(day, new Date());
-                  const dow = getDay(day); // 0=Sun,1=Mon,2=Tue,6=Sat
-                  // Terça (2) e sábado (6) → só manhã
+                  const dow = getDay(day);
                   const hasAfternoon = dow !== 2 && dow !== 6;
 
                   const morningRec = attendances.find(
@@ -267,32 +267,35 @@ export default function CalendarPage() {
                           data-testid={`day-card-${dateStr}`}
                           className={`overflow-hidden transition-all duration-150 cursor-default ${
                             isToday
-                              ? "ring-2 ring-primary ring-offset-1 shadow-md"
+                              ? "ring-2 ring-primary ring-offset-2 shadow-lg"
                               : "hover:border-primary/40 hover:shadow-sm"
                           }`}
                         >
                           {/* Day header */}
                           <div
-                            className={`px-2 py-1.5 text-center border-b ${
+                            className={`px-4 py-3 text-center border-b ${
                               isToday
                                 ? "bg-primary text-primary-foreground"
                                 : "bg-muted/40"
                             }`}
                           >
-                            <div className="text-[10px] font-semibold uppercase tracking-wider opacity-70">
-                              {format(day, "EEE", { locale: ptBR })}
+                            <div className="text-xs font-semibold uppercase tracking-wider opacity-70 mb-0.5">
+                              {format(day, "EEEE", { locale: ptBR })}
                             </div>
-                            <div className="text-xl font-bold leading-tight">
+                            <div className="text-3xl font-bold leading-tight">
                               {format(day, "dd")}
+                            </div>
+                            <div className="text-xs opacity-60 mt-0.5">
+                              {format(day, "MM/yyyy")}
                             </div>
                           </div>
 
                           {/* Morning */}
-                          <div className="p-2">
-                            <div className="mb-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
+                          <div className="px-4 py-3">
+                            <div className="mb-3 text-xs font-bold text-muted-foreground uppercase tracking-widest">
                               Manhã
                             </div>
-                            <div className="space-y-1.5">
+                            <div className="space-y-2.5">
                               <PeriodCounter
                                 label="Pacientes"
                                 value={morningRec?.patients ?? 0}
@@ -314,21 +317,16 @@ export default function CalendarPage() {
 
                           {/* Afternoon or "no attendance" note */}
                           {hasAfternoon ? (
-                            <div className="p-2 border-t bg-muted/10">
-                              <div className="mb-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
+                            <div className="px-4 py-3 border-t bg-muted/10">
+                              <div className="mb-3 text-xs font-bold text-muted-foreground uppercase tracking-widest">
                                 Tarde
                               </div>
-                              <div className="space-y-1.5">
+                              <div className="space-y-2.5">
                                 <PeriodCounter
                                   label="Pacientes"
                                   value={afternoonRec?.patients ?? 0}
                                   onChange={(v) =>
-                                    handleUpdate(
-                                      dateStr,
-                                      "afternoon",
-                                      "patients",
-                                      v
-                                    )
+                                    handleUpdate(dateStr, "afternoon", "patients", v)
                                   }
                                   testId={`${dateStr}-afternoon-patients`}
                                 />
@@ -336,20 +334,15 @@ export default function CalendarPage() {
                                   label="Exames"
                                   value={afternoonRec?.exams ?? 0}
                                   onChange={(v) =>
-                                    handleUpdate(
-                                      dateStr,
-                                      "afternoon",
-                                      "exams",
-                                      v
-                                    )
+                                    handleUpdate(dateStr, "afternoon", "exams", v)
                                   }
                                   testId={`${dateStr}-afternoon-exams`}
                                 />
                               </div>
                             </div>
                           ) : (
-                            <div className="border-t px-2 py-1 text-[10px] text-muted-foreground/50 italic text-center bg-muted/5">
-                              Sem atendimento
+                            <div className="border-t px-4 py-3 text-xs text-muted-foreground/50 italic text-center bg-muted/5">
+                              Sem atendimento à tarde
                             </div>
                           )}
                         </Card>
