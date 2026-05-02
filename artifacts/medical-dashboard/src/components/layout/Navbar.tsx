@@ -20,51 +20,47 @@ export function Navbar() {
     });
   };
 
+  const navLinks = user
+    ? [
+        { href: "/", label: "Calendário" },
+        { href: "/daily", label: "Diário" },
+        { href: "/summary", label: "Resumo" },
+        ...(user.role === "admin"
+          ? [{ href: "/admin", label: "Admin" }]
+          : []),
+      ]
+    : [];
+
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-white shadow-sm">
       <div className="container mx-auto flex h-16 items-center px-4">
-        <div className="mr-8 flex items-center">
-          <span className="text-xl font-semibold tracking-tight text-primary">Agenda Médica</span>
+        <div className="mr-6 flex items-center">
+          <span className="text-xl font-semibold tracking-tight text-primary">
+            Agenda Médica
+          </span>
         </div>
-        
+
         {user && (
-          <nav className="flex flex-1 items-center gap-6 text-sm font-medium">
-            <Link
-              href="/"
-              className={cn(
-                "transition-colors hover:text-primary",
-                location === "/" ? "text-primary" : "text-muted-foreground"
-              )}
-            >
-              Calendário
-            </Link>
-            <Link
-              href="/summary"
-              className={cn(
-                "transition-colors hover:text-primary",
-                location === "/summary" ? "text-primary" : "text-muted-foreground"
-              )}
-            >
-              Resumo Mensal
-            </Link>
-            {user.role === "admin" && (
+          <nav className="flex flex-1 items-center gap-4 text-sm font-medium overflow-x-auto">
+            {navLinks.map(({ href, label }) => (
               <Link
-                href="/admin"
+                key={href}
+                href={href}
                 className={cn(
-                  "transition-colors hover:text-primary",
-                  location === "/admin" ? "text-primary" : "text-muted-foreground"
+                  "whitespace-nowrap transition-colors hover:text-primary",
+                  location === href ? "text-primary" : "text-muted-foreground"
                 )}
               >
-                Painel Administrativo
+                {label}
               </Link>
-            )}
+            ))}
           </nav>
         )}
 
         {user && (
-          <div className="ml-auto flex items-center space-x-4">
-            <span className="text-sm font-medium hidden sm:inline-block">
-              Olá, {user.name}
+          <div className="ml-auto flex items-center space-x-3 pl-4">
+            <span className="text-sm font-medium hidden sm:inline-block text-muted-foreground">
+              {user.name}
             </span>
             <Button
               variant="outline"

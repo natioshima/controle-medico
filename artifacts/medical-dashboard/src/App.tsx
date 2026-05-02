@@ -7,6 +7,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute, AdminRoute } from "@/components/layout/ProtectedRoute";
 import NotFound from "@/pages/not-found";
 import CalendarPage from "@/pages/calendar";
+import DailyPage from "@/pages/daily";
 import SummaryPage from "@/pages/summary";
 import LoginPage from "@/pages/login";
 import RegisterPage from "@/pages/register";
@@ -22,13 +23,19 @@ function Router() {
         <Switch>
           <Route path="/login" component={LoginPage} />
           <Route path="/register" component={RegisterPage} />
-          
+
           <Route path="/">
             <ProtectedRoute>
               <CalendarPage />
             </ProtectedRoute>
           </Route>
-          
+
+          <Route path="/daily">
+            <ProtectedRoute>
+              <DailyPage />
+            </ProtectedRoute>
+          </Route>
+
           <Route path="/summary">
             <ProtectedRoute>
               <SummaryPage />
@@ -40,7 +47,7 @@ function Router() {
               <AdminPage />
             </AdminRoute>
           </Route>
-          
+
           <Route component={NotFound} />
         </Switch>
       </main>
@@ -64,4 +71,3 @@ function App() {
 }
 
 export default App;
-
