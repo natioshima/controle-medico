@@ -1,10 +1,10 @@
 import { useState, useMemo } from "react";
-import { format, subMonths, addMonths } from "date-fns";
+import { format, subMonths, addMonths, getDaysInMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, Download, Users, FileText, Activity, CalendarDays } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
-import { useGetMonthlySummary, useExportAttendancesCsv, getGetMonthlySummaryQueryKey } from "@workspace/api-client-react";
+import { useGetMonthlySummary, useListAttendances, useExportAttendancesCsv, getGetMonthlySummaryQueryKey } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -20,6 +20,8 @@ export default function SummaryPage() {
     { month, year },
     { query: { enabled: true, queryKey: getGetMonthlySummaryQueryKey({ month, year }) } }
   );
+
+  const { data: attendances = [] } = useListAttendances({ month, year });
 
   const { refetch: fetchCsv } = useExportAttendancesCsv(
     { month, year },
@@ -56,16 +58,18 @@ export default function SummaryPage() {
     }
   };
 
-  // Create mock data for the chart since the summary endpoint doesn't return daily breakdown
-  // In a real app this would come from the API, but we'll use placeholder visualization for now
+  // Build chart data from real attendance records grouped by day
   const chartData = useMemo(() => {
-    const daysInMonth = new Date(year, month, 0).getDate();
-    return Array.from({ length: daysInMonth }).map((_, i) => ({
-      name: `${i + 1}`,
-      pacientes: Math.floor(Math.random() * 15),
-      exames: Math.floor(Math.random() * 8)
-    }));
-  }, [month, year]);
+    const totalDays = getDaysInMonth(new Date(year, month - 1, 1));
+    return Array.from({ length: totalDays }, (_, i) => {
+      const day = i + 1;
+      const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const dayRecords = attendances.filter((a) => a.date === dateStr);
+      const pacientes = dayRecords.reduce((sum, a) => sum + a.patients, 0);
+      const exames = dayRecords.reduce((sum, a) => sum + a.exams, 0);
+      return { name: String(day), pacientes, exames };
+    });
+  }, [attendances, month, year]);
 
   return (
     <div className="container mx-auto py-8 px-4">
