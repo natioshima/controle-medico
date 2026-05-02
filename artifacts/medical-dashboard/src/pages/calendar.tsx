@@ -3,8 +3,6 @@ import {
   format,
   addMonths,
   subMonths,
-  startOfMonth,
-  endOfMonth,
   eachDayOfInterval,
   isSameDay,
   getDay,
@@ -32,29 +30,39 @@ import { useToast } from "@/hooks/use-toast";
 
 type Period = "morning" | "afternoon";
 
-const DAY_HEADERS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+// 6-day week: Mon–Sat (no Sunday)
+const DAY_HEADERS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
+/**
+ * Build a list of 6-column weeks for the given month.
+ * Sundays are completely excluded from the grid.
+ * Empty cells (null) represent days before the 1st of the month in that row.
+ */
 function getMonthWeeks(year: number, month: number): (Date | null)[][] {
   const firstDay = new Date(year, month, 1);
   const lastDay = new Date(year, month, getDaysInMonth(firstDay));
 
-  const allDays = eachDayOfInterval({ start: firstDay, end: lastDay });
+  // All days of the month, excluding Sundays (getDay() === 0)
+  const workDays = eachDayOfInterval({ start: firstDay, end: lastDay }).filter(
+    (d) => getDay(d) !== 0
+  );
 
-  // getDay returns 0=Sun, 1=Mon ... 6=Sat
-  // We want Mon=0, so shift: (getDay - 1 + 7) % 7
-  const startOffset = (getDay(firstDay) - 1 + 7) % 7;
+  // How many empty cells before the first work-day?
+  // Mon=1→0, Tue=2→1, Wed=3→2, Thu=4→3, Fri=5→4, Sat=6→5, Sun=0→0
+  const firstDow = getDay(firstDay);
+  const offset = firstDow === 0 ? 0 : firstDow - 1;
 
   const cells: (Date | null)[] = [
-    ...Array<null>(startOffset).fill(null),
-    ...allDays,
+    ...Array<null>(offset).fill(null),
+    ...workDays,
   ];
 
-  // Pad to full weeks at the end
-  while (cells.length % 7 !== 0) cells.push(null);
+  // Pad to a multiple of 6
+  while (cells.length % 6 !== 0) cells.push(null);
 
   const weeks: (Date | null)[][] = [];
-  for (let i = 0; i < cells.length; i += 7) {
-    weeks.push(cells.slice(i, i + 7));
+  for (let i = 0; i < cells.length; i += 6) {
+    weeks.push(cells.slice(i, i + 6));
   }
   return weeks;
 }
@@ -86,24 +94,26 @@ export default function CalendarPage() {
     const monthLabel = format(currentDate, "MMMM 'de' yyyy", { locale: ptBR });
     let text = `Resumo de ${monthLabel}\n\n`;
 
-    const allDays = weeks.flat().filter((d): d is Date => d !== null);
-    allDays.forEach((day) => {
-      const dateStr = format(day, "yyyy-MM-dd");
-      const dayOfWeek = getDay(day);
-      const morning = attendances.find(
-        (a) => a.date === dateStr && a.period === "morning"
-      );
-      const afternoon = attendances.find(
-        (a) => a.date === dateStr && a.period === "afternoon"
-      );
-      const dayName = format(day, "EEEE", { locale: ptBR });
-      text += `${dayName} (${format(day, "dd/MM")}):\n`;
-      text += `  Manhã: ${morning?.patients || 0} pacientes, ${morning?.exams || 0} exames\n`;
-      if (dayOfWeek !== 2 && dayOfWeek !== 6) {
-        text += `  Tarde: ${afternoon?.patients || 0} pacientes, ${afternoon?.exams || 0} exames\n`;
-      }
-      text += "\n";
-    });
+    weeks
+      .flat()
+      .filter((d): d is Date => d !== null)
+      .forEach((day) => {
+        const dateStr = format(day, "yyyy-MM-dd");
+        const dow = getDay(day);
+        const morning = attendances.find(
+          (a) => a.date === dateStr && a.period === "morning"
+        );
+        const afternoon = attendances.find(
+          (a) => a.date === dateStr && a.period === "afternoon"
+        );
+        const dayName = format(day, "EEEE", { locale: ptBR });
+        text += `${dayName} (${format(day, "dd/MM")}):\n`;
+        text += `  Manhã: ${morning?.patients ?? 0} pacientes, ${morning?.exams ?? 0} exames\n`;
+        if (dow !== 2 && dow !== 6) {
+          text += `  Tarde: ${afternoon?.patients ?? 0} pacientes, ${afternoon?.exams ?? 0} exames\n`;
+        }
+        text += "\n";
+      });
 
     navigator.clipboard.writeText(text);
     toast({
@@ -123,8 +133,8 @@ export default function CalendarPage() {
         (a) => a.date === dateStr && a.period === period
       );
       const data = {
-        patients: field === "patients" ? value : existing?.patients || 0,
-        exams: field === "exams" ? value : existing?.exams || 0,
+        patients: field === "patients" ? value : (existing?.patients ?? 0),
+        exams: field === "exams" ? value : (existing?.exams ?? 0),
       };
 
       upsertMutationRef.current(
@@ -148,9 +158,10 @@ export default function CalendarPage() {
     [attendances, queryClient, toast]
   );
 
-  const monthLabel = format(currentDate, "MMMM 'de' yyyy", {
-    locale: ptBR,
-  }).replace(/^\w/, (c) => c.toUpperCase());
+  const monthLabel = format(currentDate, "MMMM 'de' yyyy", { locale: ptBR }).replace(
+    /^\w/,
+    (c) => c.toUpperCase()
+  );
 
   return (
     <div className="container mx-auto py-8 px-4">
@@ -166,13 +177,27 @@ export default function CalendarPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" onClick={handlePreviousMonth} data-testid="btn-prev-month">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={handlePreviousMonth}
+            data-testid="btn-prev-month"
+          >
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <Button variant="outline" onClick={handleToday} data-testid="btn-today">
+          <Button
+            variant="outline"
+            onClick={handleToday}
+            data-testid="btn-today"
+          >
             Hoje
           </Button>
-          <Button variant="outline" size="icon" onClick={handleNextMonth} data-testid="btn-next-month">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={handleNextMonth}
+            data-testid="btn-next-month"
+          >
             <ChevronRight className="h-4 w-4" />
           </Button>
           <div className="ml-2 h-6 w-px bg-border" />
@@ -188,11 +213,11 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      {/* Calendar grid */}
+      {/* Calendar */}
       <div className="w-full overflow-x-auto">
-        <div style={{ minWidth: 700 }}>
-          {/* Day-of-week headers */}
-          <div className="grid grid-cols-7 gap-1 mb-1">
+        <div style={{ minWidth: 640 }}>
+          {/* Column headers: Mon–Sat */}
+          <div className="grid grid-cols-6 gap-1 mb-1">
             {DAY_HEADERS.map((h) => (
               <div
                 key={h}
@@ -206,7 +231,7 @@ export default function CalendarPage() {
           {/* Weeks */}
           <div className="flex flex-col gap-1">
             {weeks.map((week, wi) => (
-              <div key={wi} className="grid grid-cols-7 gap-1">
+              <div key={wi} className="grid grid-cols-6 gap-1">
                 {week.map((day, di) => {
                   if (!day) {
                     return (
@@ -219,21 +244,21 @@ export default function CalendarPage() {
 
                   const dateStr = format(day, "yyyy-MM-dd");
                   const isToday = isSameDay(day, new Date());
-                  const dayOfWeek = getDay(day); // 0=Sun,1=Mon,2=Tue,6=Sat
-                  const hasAfternoon = dayOfWeek !== 2 && dayOfWeek !== 6;
+                  const dow = getDay(day); // 0=Sun,1=Mon,2=Tue,6=Sat
+                  // Terça (2) e sábado (6) → só manhã
+                  const hasAfternoon = dow !== 2 && dow !== 6;
 
-                  const morningRecord = attendances.find(
+                  const morningRec = attendances.find(
                     (a) => a.date === dateStr && a.period === "morning"
                   );
-                  const afternoonRecord = attendances.find(
+                  const afternoonRec = attendances.find(
                     (a) => a.date === dateStr && a.period === "afternoon"
                   );
 
                   const totalPatients =
-                    (morningRecord?.patients || 0) +
-                    (afternoonRecord?.patients || 0);
+                    (morningRec?.patients ?? 0) + (afternoonRec?.patients ?? 0);
                   const totalExams =
-                    (morningRecord?.exams || 0) + (afternoonRecord?.exams || 0);
+                    (morningRec?.exams ?? 0) + (afternoonRec?.exams ?? 0);
 
                   return (
                     <Tooltip key={dateStr}>
@@ -270,29 +295,24 @@ export default function CalendarPage() {
                             <div className="space-y-1.5">
                               <PeriodCounter
                                 label="Pacientes"
-                                value={morningRecord?.patients || 0}
-                                onChange={(val) =>
-                                  handleUpdate(
-                                    dateStr,
-                                    "morning",
-                                    "patients",
-                                    val
-                                  )
+                                value={morningRec?.patients ?? 0}
+                                onChange={(v) =>
+                                  handleUpdate(dateStr, "morning", "patients", v)
                                 }
                                 testId={`${dateStr}-morning-patients`}
                               />
                               <PeriodCounter
                                 label="Exames"
-                                value={morningRecord?.exams || 0}
-                                onChange={(val) =>
-                                  handleUpdate(dateStr, "morning", "exams", val)
+                                value={morningRec?.exams ?? 0}
+                                onChange={(v) =>
+                                  handleUpdate(dateStr, "morning", "exams", v)
                                 }
                                 testId={`${dateStr}-morning-exams`}
                               />
                             </div>
                           </div>
 
-                          {/* Afternoon */}
+                          {/* Afternoon or "no attendance" note */}
                           {hasAfternoon ? (
                             <div className="p-2 border-t bg-muted/10">
                               <div className="mb-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
@@ -301,26 +321,26 @@ export default function CalendarPage() {
                               <div className="space-y-1.5">
                                 <PeriodCounter
                                   label="Pacientes"
-                                  value={afternoonRecord?.patients || 0}
-                                  onChange={(val) =>
+                                  value={afternoonRec?.patients ?? 0}
+                                  onChange={(v) =>
                                     handleUpdate(
                                       dateStr,
                                       "afternoon",
                                       "patients",
-                                      val
+                                      v
                                     )
                                   }
                                   testId={`${dateStr}-afternoon-patients`}
                                 />
                                 <PeriodCounter
                                   label="Exames"
-                                  value={afternoonRecord?.exams || 0}
-                                  onChange={(val) =>
+                                  value={afternoonRec?.exams ?? 0}
+                                  onChange={(v) =>
                                     handleUpdate(
                                       dateStr,
                                       "afternoon",
                                       "exams",
-                                      val
+                                      v
                                     )
                                   }
                                   testId={`${dateStr}-afternoon-exams`}
@@ -366,24 +386,24 @@ function PeriodCounter({
   onChange: (val: number) => void;
   testId: string;
 }) {
-  const [localValue, setLocalValue] = useState(value.toString());
+  const [local, setLocal] = useState(value.toString());
 
   useEffect(() => {
-    setLocalValue(value.toString());
+    setLocal(value.toString());
   }, [value]);
 
   const handleIncrement = () => {
-    const newVal = value + 1;
-    setLocalValue(newVal.toString());
-    onChange(newVal);
+    const next = value + 1;
+    setLocal(next.toString());
+    onChange(next);
   };
 
   const handleBlur = () => {
-    const parsed = parseInt(localValue, 10);
+    const parsed = parseInt(local, 10);
     if (!isNaN(parsed) && parsed >= 0) {
       if (parsed !== value) onChange(parsed);
     } else {
-      setLocalValue(value.toString());
+      setLocal(value.toString());
     }
   };
 
@@ -405,8 +425,8 @@ function PeriodCounter({
         <Input
           type="number"
           min="0"
-          value={localValue}
-          onChange={(e) => setLocalValue(e.target.value)}
+          value={local}
+          onChange={(e) => setLocal(e.target.value)}
           onBlur={handleBlur}
           data-testid={`input-${testId}`}
           className="h-5 w-10 text-center text-[11px] px-0.5 hide-spin-button bg-transparent border-transparent hover:border-input focus-visible:border-input focus-visible:ring-1 focus-visible:ring-primary/30"
