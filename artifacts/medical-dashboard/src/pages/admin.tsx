@@ -22,6 +22,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { Copy, Check, Link2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,6 +45,18 @@ export default function AdminPage() {
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyInviteLink = async () => {
+    const link = `${window.location.origin}/register`;
+    await navigator.clipboard.writeText(link);
+    setCopied(true);
+    toast({
+      title: "Link copiado!",
+      description: "Envie o link para o novo médico se cadastrar.",
+    });
+    setTimeout(() => setCopied(false), 2500);
+  };
 
   const confirmReset = (id: number) => {
     setSelectedUserId(id);
@@ -99,13 +112,51 @@ export default function AdminPage() {
 
   return (
     <div className="container mx-auto p-6 space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight text-primary">
-          Painel Administrativo
-        </h1>
-        <p className="text-muted-foreground mt-2">
-          Gerencie os usuários do sistema.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-primary">
+            Painel Administrativo
+          </h1>
+          <p className="text-muted-foreground mt-2">
+            Gerencie os usuários do sistema.
+          </p>
+        </div>
+
+        <Button
+          onClick={handleCopyInviteLink}
+          variant="outline"
+          className="flex items-center gap-2 border-primary/40 text-primary hover:bg-primary/5"
+        >
+          {copied ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+          {copied ? "Link copiado!" : "Copiar link de convite"}
+        </Button>
+      </div>
+
+      {/* Invite link info card */}
+      <div className="rounded-lg border border-dashed border-primary/30 bg-primary/5 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <div className="mt-0.5 rounded-md bg-primary/10 p-2">
+            <Link2 className="h-4 w-4 text-primary" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-primary">Link de cadastro</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Compartilhe este link para convidar novos médicos ao sistema.
+            </p>
+            <code className="mt-1.5 inline-block rounded bg-background px-2 py-0.5 text-xs text-muted-foreground border select-all">
+              {typeof window !== "undefined" ? `${window.location.origin}/register` : "/register"}
+            </code>
+          </div>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={handleCopyInviteLink}
+          className="flex items-center gap-2 border-primary/40 text-primary hover:bg-primary/10 shrink-0"
+        >
+          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? "Copiado!" : "Copiar"}
+        </Button>
       </div>
 
       <div className="rounded-md border bg-card">
