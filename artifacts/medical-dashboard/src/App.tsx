@@ -1,11 +1,13 @@
 import { Navbar } from "@/components/layout/Navbar";
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
-import { ProtectedRoute, AdminRoute } from "@/components/layout/ProtectedRoute";
+import { useAuth } from "@/contexts/AuthContext";
+import { AdminRoute } from "@/components/layout/ProtectedRoute";
 import NotFound from "@/pages/not-found";
+import LandingPage from "@/pages/landing";
 import CalendarPage from "@/pages/calendar";
 import DailyPage from "@/pages/daily";
 import SummaryPage from "@/pages/summary";
@@ -15,43 +17,99 @@ import AdminPage from "@/pages/admin";
 
 const queryClient = new QueryClient();
 
-function Router() {
+function AppShell() {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: "#f8fafc",
+        }}
+      >
+        <div
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: "50%",
+            border: "3px solid #e2e8f0",
+            borderTopColor: "#0d9488",
+            animation: "spin 0.7s linear infinite",
+          }}
+        />
+        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <Navbar />
-      <main className="flex-1">
-        <Switch>
-          <Route path="/login" component={LoginPage} />
-          <Route path="/register" component={RegisterPage} />
+    <Switch>
+      {/* Public routes — no app navbar */}
+      <Route path="/login" component={LoginPage} />
+      <Route path="/register" component={RegisterPage} />
 
-          <Route path="/">
-            <ProtectedRoute>
+      {/* Root: landing for guests, calendar for logged-in users */}
+      <Route path="/">
+        {user ? (
+          <div className="flex min-h-screen flex-col bg-background">
+            <Navbar />
+            <main className="flex-1">
               <CalendarPage />
-            </ProtectedRoute>
-          </Route>
+            </main>
+          </div>
+        ) : (
+          <LandingPage />
+        )}
+      </Route>
 
-          <Route path="/daily">
-            <ProtectedRoute>
+      {/* Protected app routes */}
+      <Route path="/daily">
+        {user ? (
+          <div className="flex min-h-screen flex-col bg-background">
+            <Navbar />
+            <main className="flex-1">
               <DailyPage />
-            </ProtectedRoute>
-          </Route>
+            </main>
+          </div>
+        ) : (
+          <Redirect to="/" />
+        )}
+      </Route>
 
-          <Route path="/summary">
-            <ProtectedRoute>
+      <Route path="/summary">
+        {user ? (
+          <div className="flex min-h-screen flex-col bg-background">
+            <Navbar />
+            <main className="flex-1">
               <SummaryPage />
-            </ProtectedRoute>
-          </Route>
+            </main>
+          </div>
+        ) : (
+          <Redirect to="/" />
+        )}
+      </Route>
 
-          <Route path="/admin">
-            <AdminRoute>
-              <AdminPage />
-            </AdminRoute>
-          </Route>
+      <Route path="/admin">
+        {user ? (
+          <div className="flex min-h-screen flex-col bg-background">
+            <Navbar />
+            <main className="flex-1">
+              <AdminRoute>
+                <AdminPage />
+              </AdminRoute>
+            </main>
+          </div>
+        ) : (
+          <Redirect to="/" />
+        )}
+      </Route>
 
-          <Route component={NotFound} />
-        </Switch>
-      </main>
-    </div>
+      <Route component={NotFound} />
+    </Switch>
   );
 }
 
@@ -61,7 +119,7 @@ function App() {
       <TooltipProvider>
         <AuthProvider>
           <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <Router />
+            <AppShell />
           </WouterRouter>
           <Toaster />
         </AuthProvider>
