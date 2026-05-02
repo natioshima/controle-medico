@@ -15,7 +15,7 @@ export function Navbar() {
     logout.mutate(undefined, {
       onSuccess: () => {
         queryClient.clear();
-        setLocation("/login");
+        setLocation("/");
       },
     });
   };
