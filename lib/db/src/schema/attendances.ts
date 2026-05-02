@@ -1,9 +1,9 @@
 import { pgTable, serial, text, integer, timestamp } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod/v4";
+import { usersTable } from "./users";
 
 export const attendancesTable = pgTable("attendances", {
   id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
   date: text("date").notNull(),
   period: text("period").notNull(),
   patients: integer("patients").notNull().default(0),
@@ -12,11 +12,5 @@ export const attendancesTable = pgTable("attendances", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
-export const insertAttendanceSchema = createInsertSchema(attendancesTable).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-export type InsertAttendance = z.infer<typeof insertAttendanceSchema>;
 export type Attendance = typeof attendancesTable.$inferSelect;
+export type InsertAttendance = typeof attendancesTable.$inferInsert;

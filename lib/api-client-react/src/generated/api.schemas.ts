@@ -9,6 +9,58 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface ErrorResponse {
+  error: string;
+}
+
+export interface SuccessResponse {
+  success: boolean;
+}
+
+export interface RegisterBody {
+  /** @minLength 1 */
+  name: string;
+  email: string;
+  /** @minLength 6 */
+  password: string;
+}
+
+export interface LoginBody {
+  email: string;
+  password: string;
+}
+
+export type AuthUserRole = (typeof AuthUserRole)[keyof typeof AuthUserRole];
+
+export const AuthUserRole = {
+  doctor: "doctor",
+  admin: "admin",
+} as const;
+
+export interface AuthUser {
+  id: number;
+  name: string;
+  email: string;
+  role: AuthUserRole;
+  createdAt: string;
+}
+
+export type AdminUserRole = (typeof AdminUserRole)[keyof typeof AdminUserRole];
+
+export const AdminUserRole = {
+  doctor: "doctor",
+  admin: "admin",
+} as const;
+
+export interface AdminUser {
+  id: number;
+  name: string;
+  email: string;
+  role: AdminUserRole;
+  createdAt: string;
+  attendanceCount: number;
+}
+
 export type AttendancePeriod =
   (typeof AttendancePeriod)[keyof typeof AttendancePeriod];
 
@@ -19,7 +71,6 @@ export const AttendancePeriod = {
 
 export interface Attendance {
   id: number;
-  /** Date in YYYY-MM-DD format */
   date: string;
   period: AttendancePeriod;
   /** @minimum 0 */
@@ -52,27 +103,19 @@ export interface MonthlySummary {
 
 export type ListAttendancesParams = {
   /**
-   * Filter by month (1-12)
    * @minimum 1
    * @maximum 12
    */
   month?: number;
-  /**
-   * Filter by year
-   */
   year?: number;
 };
 
 export type GetMonthlySummaryParams = {
   /**
-   * Month (1-12)
    * @minimum 1
    * @maximum 12
    */
   month: number;
-  /**
-   * Year
-   */
   year: number;
 };
 

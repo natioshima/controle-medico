@@ -8,13 +8,9 @@
 
 export type GetMonthlySummaryParams = {
   /**
-   * Month (1-12)
    * @minimum 1
    * @maximum 12
    */
   month: number;
-  /**
-   * Year
-   */
   year: number;
 };

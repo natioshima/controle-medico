@@ -1,16 +1,25 @@
-import { Loader2Icon } from "lucide-react"
+import { Loader2Icon } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-import { cn } from "@/lib/utils"
+const sizeClasses: Record<string, string> = {
+  sm: "size-3",
+  md: "size-4",
+  lg: "size-8",
+};
 
-function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
+interface SpinnerProps extends Omit<React.ComponentProps<"svg">, "size"> {
+  size?: "sm" | "md" | "lg";
+}
+
+function Spinner({ className, size = "md", ...props }: SpinnerProps) {
   return (
     <Loader2Icon
       role="status"
-      aria-label="Loading"
-      className={cn("size-4 animate-spin", className)}
+      aria-label="Carregando"
+      className={cn("animate-spin", sizeClasses[size], className)}
       {...props}
     />
-  )
+  );
 }
 
-export { Spinner }
+export { Spinner };

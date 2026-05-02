@@ -6,11 +6,19 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./adminUser";
+export * from "./adminUserRole";
 export * from "./attendance";
 export * from "./attendancePeriod";
+export * from "./authUser";
+export * from "./authUserRole";
+export * from "./errorResponse";
 export * from "./exportAttendancesCsvParams";
 export * from "./getMonthlySummaryParams";
 export * from "./healthStatus";
 export * from "./listAttendancesParams";
+export * from "./loginBody";
 export * from "./monthlySummary";
+export * from "./registerBody";
+export * from "./successResponse";
 export * from "./upsertAttendanceBody";

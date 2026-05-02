@@ -8,7 +8,6 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -16,7 +15,53 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * @summary List all attendance records
+ * @summary Register a new user
+ */
+
+export const registerBodyPasswordMin = 6;
+
+export const RegisterBody = zod.object({
+  name: zod.string().min(1),
+  email: zod.string().email(),
+  password: zod.string().min(registerBodyPasswordMin),
+});
+
+/**
+ * @summary Login
+ */
+export const LoginBody = zod.object({
+  email: zod.string().email(),
+  password: zod.string(),
+});
+
+export const LoginResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  role: zod.enum(["doctor", "admin"]),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Logout current user
+ */
+export const LogoutResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * @summary Get current authenticated user
+ */
+export const GetMeResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  role: zod.enum(["doctor", "admin"]),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary List attendance records for the logged-in user
  */
 export const listAttendancesQueryMonthMax = 12;
 
@@ -25,9 +70,8 @@ export const ListAttendancesQueryParams = zod.object({
     .number()
     .min(1)
     .max(listAttendancesQueryMonthMax)
-    .optional()
-    .describe("Filter by month (1-12)"),
-  year: zod.coerce.number().optional().describe("Filter by year"),
+    .optional(),
+  year: zod.coerce.number().optional(),
 });
 
 export const listAttendancesResponsePatientsMin = 0;
@@ -36,7 +80,7 @@ export const listAttendancesResponseExamsMin = 0;
 
 export const ListAttendancesResponseItem = zod.object({
   id: zod.number(),
-  date: zod.string().describe("Date in YYYY-MM-DD format"),
+  date: zod.string(),
   period: zod.enum(["morning", "afternoon"]),
   patients: zod.number().min(listAttendancesResponsePatientsMin),
   exams: zod.number().min(listAttendancesResponseExamsMin),
@@ -53,11 +97,8 @@ export const upsertAttendancePathDateRegExp = new RegExp(
 );
 
 export const UpsertAttendanceParams = zod.object({
-  date: zod.coerce
-    .string()
-    .regex(upsertAttendancePathDateRegExp)
-    .describe("Date in YYYY-MM-DD format"),
-  period: zod.enum(["morning", "afternoon"]).describe("Period of the day"),
+  date: zod.coerce.string().regex(upsertAttendancePathDateRegExp),
+  period: zod.enum(["morning", "afternoon"]),
 });
 
 export const upsertAttendanceBodyPatientsMin = 0;
@@ -75,7 +116,7 @@ export const upsertAttendanceResponseExamsMin = 0;
 
 export const UpsertAttendanceResponse = zod.object({
   id: zod.number(),
-  date: zod.string().describe("Date in YYYY-MM-DD format"),
+  date: zod.string(),
   period: zod.enum(["morning", "afternoon"]),
   patients: zod.number().min(upsertAttendanceResponsePatientsMin),
   exams: zod.number().min(upsertAttendanceResponseExamsMin),
@@ -84,17 +125,13 @@ export const UpsertAttendanceResponse = zod.object({
 });
 
 /**
- * @summary Get monthly summary statistics
+ * @summary Get monthly summary statistics for the logged-in user
  */
 export const getMonthlySummaryQueryMonthMax = 12;
 
 export const GetMonthlySummaryQueryParams = zod.object({
-  month: zod.coerce
-    .number()
-    .min(1)
-    .max(getMonthlySummaryQueryMonthMax)
-    .describe("Month (1-12)"),
-  year: zod.coerce.number().describe("Year"),
+  month: zod.coerce.number().min(1).max(getMonthlySummaryQueryMonthMax),
+  year: zod.coerce.number(),
 });
 
 export const GetMonthlySummaryResponse = zod.object({
@@ -122,4 +159,39 @@ export const ExportAttendancesCsvQueryParams = zod.object({
     .max(exportAttendancesCsvQueryMonthMax)
     .optional(),
   year: zod.coerce.number().optional(),
+});
+
+/**
+ * @summary List all users (admin only)
+ */
+export const AdminListUsersResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  role: zod.enum(["doctor", "admin"]),
+  createdAt: zod.coerce.date(),
+  attendanceCount: zod.number(),
+});
+export const AdminListUsersResponse = zod.array(AdminListUsersResponseItem);
+
+/**
+ * @summary Delete a user (admin only)
+ */
+export const AdminDeleteUserParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AdminDeleteUserResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * @summary Reset all attendance data for a user (admin only)
+ */
+export const AdminResetUserDataParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AdminResetUserDataResponse = zod.object({
+  success: zod.boolean(),
 });

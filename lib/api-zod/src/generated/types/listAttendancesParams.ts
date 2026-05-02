@@ -8,13 +8,9 @@
 
 export type ListAttendancesParams = {
   /**
-   * Filter by month (1-12)
    * @minimum 1
    * @maximum 12
    */
   month?: number;
-  /**
-   * Filter by year
-   */
   year?: number;
 };

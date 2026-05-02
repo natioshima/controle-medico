@@ -10,17 +10,20 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
   - name: attendances
     description: Medical attendance records
   - name: summary
     description: Monthly summary and statistics
+  - name: admin
+    description: Admin operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -29,11 +32,93 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
 
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterBody"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "409":
+          description: Email already in use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout current user
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current authenticated user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /attendances:
     get:
       operationId: listAttendances
       tags: [attendances]
-      summary: List all attendance records
+      summary: List attendance records for the logged-in user
       parameters:
         - name: month
           in: query
@@ -41,12 +126,10 @@ paths:
             type: integer
             minimum: 1
             maximum: 12
-          description: Filter by month (1-12)
         - name: year
           in: query
           schema:
             type: integer
-          description: Filter by year
       responses:
         "200":
           description: List of attendances
@@ -69,14 +152,12 @@ paths:
           schema:
             type: string
             pattern: "^\\d{4}-\\d{2}-\\d{2}$"
-          description: Date in YYYY-MM-DD format
         - name: period
           in: path
           required: true
           schema:
             type: string
             enum: [morning, afternoon]
-          description: Period of the day
       requestBody:
         required: true
         content:
@@ -95,7 +176,7 @@ paths:
     get:
       operationId: getMonthlySummary
       tags: [summary]
-      summary: Get monthly summary statistics
+      summary: Get monthly summary statistics for the logged-in user
       parameters:
         - name: month
           in: query
@@ -104,13 +185,11 @@ paths:
             type: integer
             minimum: 1
             maximum: 12
-          description: Month (1-12)
         - name: year
           in: query
           required: true
           schema:
             type: integer
-          description: Year
       responses:
         "200":
           description: Monthly summary
@@ -143,6 +222,59 @@ paths:
               schema:
                 type: string
 
+  /admin/users:
+    get:
+      operationId: adminListUsers
+      tags: [admin]
+      summary: List all users (admin only)
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUser"
+
+  /admin/users/{id}:
+    delete:
+      operationId: adminDeleteUser
+      tags: [admin]
+      summary: Delete a user (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: User deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /admin/users/{id}/data:
+    delete:
+      operationId: adminResetUserData
+      tags: [admin]
+      summary: Reset all attendance data for a user (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: User data reset
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -150,8 +282,81 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+      required: [success]
+
+    RegisterBody:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+      required: [name, email, password]
+
+    LoginBody:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+      required: [email, password]
+
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [doctor, admin]
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, name, email, role, createdAt]
+
+    AdminUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [doctor, admin]
+        createdAt:
+          type: string
+          format: date-time
+        attendanceCount:
+          type: integer
+      required: [id, name, email, role, createdAt, attendanceCount]
 
     Attendance:
       type: object
@@ -160,7 +365,6 @@ components:
           type: integer
         date:
           type: string
-          description: Date in YYYY-MM-DD format
         period:
           type: string
           enum: [morning, afternoon]
@@ -176,14 +380,7 @@ components:
         updatedAt:
           type: string
           format: date-time
-      required:
-        - id
-        - date
-        - period
-        - patients
-        - exams
-        - createdAt
-        - updatedAt
+      required: [id, date, period, patients, exams, createdAt, updatedAt]
 
     UpsertAttendanceBody:
       type: object
@@ -194,9 +391,7 @@ components:
         exams:
           type: integer
           minimum: 0
-      required:
-        - patients
-        - exams
+      required: [patients, exams]
 
     MonthlySummary:
       type: object

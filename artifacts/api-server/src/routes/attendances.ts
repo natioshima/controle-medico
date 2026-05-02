@@ -8,10 +8,11 @@ import {
   ExportAttendancesCsvQueryParams,
   GetMonthlySummaryQueryParams,
 } from "@workspace/api-zod";
+import { requireAuth } from "../middleware/auth";
 
 const router = Router();
 
-router.get("/attendances", async (req, res) => {
+router.get("/attendances", requireAuth, async (req, res) => {
   const parsed = ListAttendancesQueryParams.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -19,8 +20,12 @@ router.get("/attendances", async (req, res) => {
   }
 
   const { month, year } = parsed.data;
+  const userId = req.session.userId!;
 
-  let rows = await db.select().from(attendancesTable);
+  let rows = await db
+    .select()
+    .from(attendancesTable)
+    .where(eq(attendancesTable.userId, userId));
 
   if (month !== undefined && year !== undefined) {
     const prefix = `${year}-${String(month).padStart(2, "0")}`;
@@ -29,20 +34,20 @@ router.get("/attendances", async (req, res) => {
     rows = rows.filter((r) => r.date.startsWith(`${year}-`));
   }
 
-  const result = rows.map((r) => ({
-    id: r.id,
-    date: r.date,
-    period: r.period,
-    patients: r.patients,
-    exams: r.exams,
-    createdAt: r.createdAt,
-    updatedAt: r.updatedAt,
-  }));
-
-  res.json(result);
+  res.json(
+    rows.map((r) => ({
+      id: r.id,
+      date: r.date,
+      period: r.period,
+      patients: r.patients,
+      exams: r.exams,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
+    }))
+  );
 });
 
-router.put("/attendances/:date/:period", async (req, res) => {
+router.put("/attendances/:date/:period", requireAuth, async (req, res) => {
   const paramsParsed = UpsertAttendanceParams.safeParse(req.params);
   if (!paramsParsed.success) {
     res.status(400).json({ error: paramsParsed.error.message });
@@ -57,35 +62,40 @@ router.put("/attendances/:date/:period", async (req, res) => {
 
   const { date, period } = paramsParsed.data;
   const { patients, exams } = bodyParsed.data;
+  const userId = req.session.userId!;
 
   const existing = await db
     .select()
     .from(attendancesTable)
     .where(
-      and(eq(attendancesTable.date, date), eq(attendancesTable.period, period))
+      and(
+        eq(attendancesTable.userId, userId),
+        eq(attendancesTable.date, date),
+        eq(attendancesTable.period, period)
+      )
     )
     .limit(1);
 
   let record;
-
   if (existing.length > 0) {
-    const updated = await db
+    const [updated] = await db
       .update(attendancesTable)
       .set({ patients, exams, updatedAt: new Date() })
       .where(
         and(
+          eq(attendancesTable.userId, userId),
           eq(attendancesTable.date, date),
           eq(attendancesTable.period, period)
         )
       )
       .returning();
-    record = updated[0];
+    record = updated;
   } else {
-    const inserted = await db
+    const [inserted] = await db
       .insert(attendancesTable)
-      .values({ date, period, patients, exams })
+      .values({ userId, date, period, patients, exams })
       .returning();
-    record = inserted[0];
+    record = inserted;
   }
 
   res.json({
@@ -99,7 +109,7 @@ router.put("/attendances/:date/:period", async (req, res) => {
   });
 });
 
-router.get("/attendances/export", async (req, res) => {
+router.get("/attendances/export", requireAuth, async (req, res) => {
   const parsed = ExportAttendancesCsvQueryParams.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -107,10 +117,12 @@ router.get("/attendances/export", async (req, res) => {
   }
 
   const { month, year } = parsed.data;
+  const userId = req.session.userId!;
 
   let rows = await db
     .select()
     .from(attendancesTable)
+    .where(eq(attendancesTable.userId, userId))
     .orderBy(attendancesTable.date, attendancesTable.period);
 
   if (month !== undefined && year !== undefined) {
@@ -129,14 +141,11 @@ router.get("/attendances/export", async (req, res) => {
   ];
 
   res.setHeader("Content-Type", "text/csv");
-  res.setHeader(
-    "Content-Disposition",
-    `attachment; filename="atendimentos.csv"`
-  );
+  res.setHeader("Content-Disposition", `attachment; filename="atendimentos.csv"`);
   res.send(lines.join("\n"));
 });
 
-router.get("/summary", async (req, res) => {
+router.get("/summary", requireAuth, async (req, res) => {
   const parsed = GetMonthlySummaryQueryParams.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -144,33 +153,27 @@ router.get("/summary", async (req, res) => {
   }
 
   const { month, year } = parsed.data;
+  const userId = req.session.userId!;
   const prefix = `${year}-${String(month).padStart(2, "0")}`;
 
   const rows = await db
     .select()
     .from(attendancesTable)
-    .where(sql`${attendancesTable.date} LIKE ${prefix + "%"}`);
+    .where(
+      and(
+        eq(attendancesTable.userId, userId),
+        sql`${attendancesTable.date} LIKE ${prefix + "%"}`
+      )
+    );
 
-  const totalPatients = rows.reduce((sum, r) => sum + r.patients, 0);
-  const totalExams = rows.reduce((sum, r) => sum + r.exams, 0);
-
+  const totalPatients = rows.reduce((s, r) => s + r.patients, 0);
+  const totalExams = rows.reduce((s, r) => s + r.exams, 0);
   const morningRows = rows.filter((r) => r.period === "morning");
   const afternoonRows = rows.filter((r) => r.period === "afternoon");
-
-  const totalMorningPatients = morningRows.reduce(
-    (sum, r) => sum + r.patients,
-    0
-  );
-  const totalAfternoonPatients = afternoonRows.reduce(
-    (sum, r) => sum + r.patients,
-    0
-  );
-  const totalMorningExams = morningRows.reduce((sum, r) => sum + r.exams, 0);
-  const totalAfternoonExams = afternoonRows.reduce(
-    (sum, r) => sum + r.exams,
-    0
-  );
-
+  const totalMorningPatients = morningRows.reduce((s, r) => s + r.patients, 0);
+  const totalAfternoonPatients = afternoonRows.reduce((s, r) => s + r.patients, 0);
+  const totalMorningExams = morningRows.reduce((s, r) => s + r.exams, 0);
+  const totalAfternoonExams = afternoonRows.reduce((s, r) => s + r.exams, 0);
   const uniqueDays = new Set(rows.map((r) => r.date));
   const totalDays = uniqueDays.size;
   const avgPatientsPerDay =

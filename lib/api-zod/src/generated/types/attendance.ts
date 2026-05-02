@@ -9,7 +9,6 @@ import type { AttendancePeriod } from "./attendancePeriod";
 
 export interface Attendance {
   id: number;
-  /** Date in YYYY-MM-DD format */
   date: string;
   period: AttendancePeriod;
   /** @minimum 0 */
