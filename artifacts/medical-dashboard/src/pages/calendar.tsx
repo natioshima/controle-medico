@@ -120,22 +120,36 @@ export default function CalendarPage() {
     });
   };
 
+  // pendingValues tracks the last-sent values per (date+period) so rapid sequential
+  // updates to different fields don't overwrite each other with stale API data.
+  const pendingValues = useRef<Map<string, { patients: number; exams: number }>>(new Map());
+
+  const attendancesRef = useRef(attendances);
+  attendancesRef.current = attendances;
+
   const handleUpdate = useCallback(
     (dateStr: string, period: Period, field: "patients" | "exams", value: number) => {
-      const existing = attendances.find(
+      const key = `${dateStr}-${period}`;
+      const existing = attendancesRef.current.find(
         (a) => a.date === dateStr && a.period === period
       );
-      const data = {
-        patients: field === "patients" ? value : (existing?.patients ?? 0),
-        exams: field === "exams" ? value : (existing?.exams ?? 0),
+      // Build on top of the last-pending value (if any) to avoid stale-closure overwrites
+      const base = pendingValues.current.get(key) ?? {
+        patients: existing?.patients ?? 0,
+        exams: existing?.exams ?? 0,
       };
+      const data = { ...base, [field]: value };
+      pendingValues.current.set(key, data);
+
       upsertMutationRef.current(
         { date: dateStr, period, data },
         {
           onSuccess: () => {
+            pendingValues.current.delete(key);
             queryClient.invalidateQueries({ queryKey: getListAttendancesQueryKey() });
           },
           onError: () => {
+            pendingValues.current.delete(key);
             toast({
               variant: "destructive",
               title: "Erro ao salvar",
@@ -145,7 +159,7 @@ export default function CalendarPage() {
         }
       );
     },
-    [attendances, queryClient, toast]
+    [queryClient, toast]
   );
 
   const monthLabel = format(currentDate, "MMMM 'de' yyyy", { locale: ptBR }).replace(
