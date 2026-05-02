@@ -17,6 +17,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AdminStats,
   AdminUser,
   Attendance,
   AuthUser,
@@ -28,7 +29,9 @@ import type {
   LoginBody,
   MonthlySummary,
   RegisterBody,
+  RegisterResponse,
   SuccessResponse,
+  UpdateUserStatusBody,
   UpsertAttendanceBody,
 } from "./api.schemas";
 
@@ -126,8 +129,8 @@ export const getRegisterUrl = () => {
 export const register = async (
   registerBody: RegisterBody,
   options?: RequestInit,
-): Promise<AuthUser> => {
-  return customFetch<AuthUser>(getRegisterUrl(), {
+): Promise<RegisterResponse> => {
+  return customFetch<RegisterResponse>(getRegisterUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -1076,3 +1079,165 @@ export const useAdminResetUserData = <
 > => {
   return useMutation(getAdminResetUserDataMutationOptions(options));
 };
+
+/**
+ * @summary Update user status (approve/block/unblock)
+ */
+export const getAdminUpdateUserStatusUrl = (id: number) => {
+  return `/api/admin/users/${id}/status`;
+};
+
+export const adminUpdateUserStatus = async (
+  id: number,
+  updateUserStatusBody: UpdateUserStatusBody,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getAdminUpdateUserStatusUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateUserStatusBody),
+  });
+};
+
+export const getAdminUpdateUserStatusMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminUpdateUserStatus>>,
+    TError,
+    { id: number; data: BodyType<UpdateUserStatusBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminUpdateUserStatus>>,
+  TError,
+  { id: number; data: BodyType<UpdateUserStatusBody> },
+  TContext
+> => {
+  const mutationKey = ["adminUpdateUserStatus"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminUpdateUserStatus>>,
+    { id: number; data: BodyType<UpdateUserStatusBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return adminUpdateUserStatus(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminUpdateUserStatusMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminUpdateUserStatus>>
+>;
+export type AdminUpdateUserStatusMutationBody = BodyType<UpdateUserStatusBody>;
+export type AdminUpdateUserStatusMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update user status (approve/block/unblock)
+ */
+export const useAdminUpdateUserStatus = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminUpdateUserStatus>>,
+    TError,
+    { id: number; data: BodyType<UpdateUserStatusBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminUpdateUserStatus>>,
+  TError,
+  { id: number; data: BodyType<UpdateUserStatusBody> },
+  TContext
+> => {
+  return useMutation(getAdminUpdateUserStatusMutationOptions(options));
+};
+
+/**
+ * @summary Get admin dashboard statistics
+ */
+export const getAdminGetStatsUrl = () => {
+  return `/api/admin/stats`;
+};
+
+export const adminGetStats = async (
+  options?: RequestInit,
+): Promise<AdminStats> => {
+  return customFetch<AdminStats>(getAdminGetStatsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getAdminGetStatsQueryKey = () => {
+  return [`/api/admin/stats`] as const;
+};
+
+export const getAdminGetStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof adminGetStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getAdminGetStatsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetStats>>> = ({
+    signal,
+  }) => adminGetStats({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type AdminGetStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof adminGetStats>>
+>;
+export type AdminGetStatsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get admin dashboard statistics
+ */
+
+export function useAdminGetStats<
+  TData = Awaited<ReturnType<typeof adminGetStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getAdminGetStatsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

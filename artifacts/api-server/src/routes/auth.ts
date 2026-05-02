@@ -39,20 +39,14 @@ router.post("/auth/register", async (req, res) => {
 
   const passwordHash = await bcrypt.hash(password, 10);
 
-  const [user] = await db
+  await db
     .insert(usersTable)
-    .values({ name, email: email.toLowerCase(), passwordHash, role: "doctor" })
+    .values({ name, email: email.toLowerCase(), passwordHash, role: "doctor", status: "pending" })
     .returning();
 
-  req.session.userId = user.id;
-  req.session.userRole = user.role;
-
   res.status(201).json({
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    createdAt: user.createdAt,
+    message: "Conta criada! Aguarde a aprovação do administrador para acessar o sistema.",
+    status: "pending",
   });
 });
 
@@ -82,6 +76,16 @@ router.post("/auth/login", async (req, res) => {
     return;
   }
 
+  if (user.status === "pending") {
+    res.status(403).json({ error: "Sua conta está aguardando aprovação do administrador." });
+    return;
+  }
+
+  if (user.status === "blocked") {
+    res.status(403).json({ error: "Sua conta foi bloqueada. Entre em contato com o administrador." });
+    return;
+  }
+
   req.session.userId = user.id;
   req.session.userRole = user.role;
 
@@ -90,6 +94,7 @@ router.post("/auth/login", async (req, res) => {
     name: user.name,
     email: user.email,
     role: user.role,
+    status: user.status,
     createdAt: user.createdAt,
   });
 });
@@ -124,6 +129,7 @@ router.get("/auth/me", async (req, res) => {
     name: user.name,
     email: user.email,
     role: user.role,
+    status: user.status,
     createdAt: user.createdAt,
   });
 });

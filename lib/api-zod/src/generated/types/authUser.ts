@@ -6,11 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AuthUserRole } from "./authUserRole";
+import type { AuthUserStatus } from "./authUserStatus";
 
 export interface AuthUser {
   id: number;
   name: string;
   email: string;
   role: AuthUserRole;
+  status: AuthUserStatus;
   createdAt: Date;
 }

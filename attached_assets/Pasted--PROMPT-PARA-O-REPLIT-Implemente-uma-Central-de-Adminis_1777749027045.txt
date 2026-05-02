@@ -1,0 +1,113 @@
+🛠️ PROMPT PARA O REPLIT
+
+Implemente uma Central de Administração completa com gerenciamento de usuários e um fluxo de aprovação de contas.
+
+🎯 OBJETIVO
+
+Permitir que múltiplos médicos usem o sistema com segurança, com controle total de quem pode acessar através de aprovação manual por um administrador.
+
+👥 GERENCIAMENTO DE USUÁRIOS
+
+Criar uma seção no admin com:
+
+Lista de usuários:
+Nome
+Email
+Status (pendente, ativo, bloqueado)
+Data de criação
+Ações:
+Deletar usuário
+Bloquear / desbloquear usuário
+Resetar dados do usuário
+🔐 FLUXO DE CRIAÇÃO DE CONTA (APROVAÇÃO OBRIGATÓRIA)
+📌 Cadastro:
+
+Quando um usuário cria uma conta:
+
+A conta NÃO deve ter acesso imediato
+Status inicial: “pendente”
+📥 Fila de aprovação (ADMIN)
+
+Criar uma seção no admin chamada:
+
+👉 “Aprovações pendentes”
+
+Mostrar:
+
+Nome
+Email
+Data de cadastro
+✅ Ações do admin:
+
+Para cada usuário pendente:
+
+Botão “Aprovar”
+muda status para: ativo
+libera acesso ao sistema
+Botão “Reprovar”
+remove ou bloqueia o usuário
+impede acesso
+🚫 REGRAS DE ACESSO
+Usuário com status pendente:
+NÃO pode acessar o sistema
+ao tentar login, mostrar mensagem:
+👉 “Sua conta está aguardando aprovação”
+Usuário bloqueado:
+não pode acessar
+mostrar mensagem apropriada
+Apenas usuários ativos podem usar o sistema
+📊 DASHBOARD ADMIN (SIMPLES)
+
+Mostrar:
+
+Total de usuários
+Usuários ativos
+Usuários pendentes
+Total de atendimentos registrados
+🧹 CONTROLE DE DADOS
+
+Adicionar no admin:
+
+Botão para resetar dados de um usuário específico
+(opcional) botão para resetar todos os dados
+🔒 PERMISSÕES
+Apenas usuários com papel admin podem acessar essa área
+Usuários comuns NÃO podem acessar admin
+💾 BANCO DE DADOS
+
+Atualizar estrutura:
+
+Tabela usuários:
+id
+nome
+email
+senha (hash)
+status (pendente / ativo / bloqueado)
+role (admin / user)
+data_criacao
+Tabela registros:
+id
+user_id
+data
+periodo
+pacientes
+exames
+🎨 INTERFACE
+Criar página separada de admin
+Interface limpa estilo dashboard
+Separar:
+usuários ativos
+pendentes
+bloqueados
+⚠️ IMPORTANTE
+Proteger rotas (não permitir acesso sem login)
+Validar status antes de liberar acesso
+Não misturar dados entre usuários
+Garantir persistência (SQLite ou JSON)
+🎯 OBJETIVO FINAL
+
+Criar um sistema seguro onde:
+
+usuários precisam ser aprovados
+admin controla acessos
+cada médico usa o sistema separadamente

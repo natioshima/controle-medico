@@ -25,6 +25,18 @@ export interface RegisterBody {
   password: string;
 }
 
+export type RegisterResponseStatus =
+  (typeof RegisterResponseStatus)[keyof typeof RegisterResponseStatus];
+
+export const RegisterResponseStatus = {
+  pending: "pending",
+} as const;
+
+export interface RegisterResponse {
+  message: string;
+  status: RegisterResponseStatus;
+}
+
 export interface LoginBody {
   email: string;
   password: string;
@@ -37,11 +49,21 @@ export const AuthUserRole = {
   admin: "admin",
 } as const;
 
+export type AuthUserStatus =
+  (typeof AuthUserStatus)[keyof typeof AuthUserStatus];
+
+export const AuthUserStatus = {
+  pending: "pending",
+  active: "active",
+  blocked: "blocked",
+} as const;
+
 export interface AuthUser {
   id: number;
   name: string;
   email: string;
   role: AuthUserRole;
+  status: AuthUserStatus;
   createdAt: string;
 }
 
@@ -52,13 +74,43 @@ export const AdminUserRole = {
   admin: "admin",
 } as const;
 
+export type AdminUserStatus =
+  (typeof AdminUserStatus)[keyof typeof AdminUserStatus];
+
+export const AdminUserStatus = {
+  pending: "pending",
+  active: "active",
+  blocked: "blocked",
+} as const;
+
 export interface AdminUser {
   id: number;
   name: string;
   email: string;
   role: AdminUserRole;
+  status: AdminUserStatus;
   createdAt: string;
   attendanceCount: number;
+}
+
+export type UpdateUserStatusBodyStatus =
+  (typeof UpdateUserStatusBodyStatus)[keyof typeof UpdateUserStatusBodyStatus];
+
+export const UpdateUserStatusBodyStatus = {
+  active: "active",
+  blocked: "blocked",
+} as const;
+
+export interface UpdateUserStatusBody {
+  status: UpdateUserStatusBodyStatus;
+}
+
+export interface AdminStats {
+  totalUsers: number;
+  activeUsers: number;
+  pendingUsers: number;
+  blockedUsers: number;
+  totalAttendances: number;
 }
 
 export type AttendancePeriod =

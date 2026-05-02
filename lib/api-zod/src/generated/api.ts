@@ -39,6 +39,7 @@ export const LoginResponse = zod.object({
   name: zod.string(),
   email: zod.string(),
   role: zod.enum(["doctor", "admin"]),
+  status: zod.enum(["pending", "active", "blocked"]),
   createdAt: zod.coerce.date(),
 });
 
@@ -57,6 +58,7 @@ export const GetMeResponse = zod.object({
   name: zod.string(),
   email: zod.string(),
   role: zod.enum(["doctor", "admin"]),
+  status: zod.enum(["pending", "active", "blocked"]),
   createdAt: zod.coerce.date(),
 });
 
@@ -169,6 +171,7 @@ export const AdminListUsersResponseItem = zod.object({
   name: zod.string(),
   email: zod.string(),
   role: zod.enum(["doctor", "admin"]),
+  status: zod.enum(["pending", "active", "blocked"]),
   createdAt: zod.coerce.date(),
   attendanceCount: zod.number(),
 });
@@ -194,4 +197,30 @@ export const AdminResetUserDataParams = zod.object({
 
 export const AdminResetUserDataResponse = zod.object({
   success: zod.boolean(),
+});
+
+/**
+ * @summary Update user status (approve/block/unblock)
+ */
+export const AdminUpdateUserStatusParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AdminUpdateUserStatusBody = zod.object({
+  status: zod.enum(["active", "blocked"]),
+});
+
+export const AdminUpdateUserStatusResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * @summary Get admin dashboard statistics
+ */
+export const AdminGetStatsResponse = zod.object({
+  totalUsers: zod.number(),
+  activeUsers: zod.number(),
+  pendingUsers: zod.number(),
+  blockedUsers: zod.number(),
+  totalAttendances: zod.number(),
 });

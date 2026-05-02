@@ -7,18 +7,21 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
+import { Clock, ShieldX } from "lucide-react";
 
 export default function LoginPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const login = useLogin();
-  
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [statusMessage, setStatusMessage] = useState<{ type: "pending" | "blocked"; text: string } | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setStatusMessage(null);
     login.mutate(
       { data: { email, password } },
       {
@@ -27,11 +30,18 @@ export default function LoginPage() {
           setLocation("/");
         },
         onError: (err) => {
-          toast({
-            title: "Erro ao entrar",
-            description: err.message || "E-mail ou senha incorretos.",
-            variant: "destructive",
-          });
+          const msg = (err as { message?: string })?.message ?? "";
+          if (msg.includes("aguardando aprovação")) {
+            setStatusMessage({ type: "pending", text: msg });
+          } else if (msg.includes("bloqueada")) {
+            setStatusMessage({ type: "blocked", text: msg });
+          } else {
+            toast({
+              title: "Erro ao entrar",
+              description: msg || "E-mail ou senha incorretos.",
+              variant: "destructive",
+            });
+          }
         },
       }
     );
@@ -50,6 +60,23 @@ export default function LoginPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {statusMessage && (
+            <div
+              className={`mb-4 flex items-start gap-3 rounded-lg border p-4 ${
+                statusMessage.type === "pending"
+                  ? "border-amber-200 bg-amber-50 text-amber-800"
+                  : "border-red-200 bg-red-50 text-red-800"
+              }`}
+            >
+              {statusMessage.type === "pending" ? (
+                <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+              ) : (
+                <ShieldX className="mt-0.5 h-5 w-5 shrink-0 text-red-500" />
+              )}
+              <p className="text-sm font-medium">{statusMessage.text}</p>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">E-mail</Label>
@@ -64,9 +91,7 @@ export default function LoginPage() {
               />
             </div>
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Senha</Label>
-              </div>
+              <Label htmlFor="password">Senha</Label>
               <Input
                 id="password"
                 type="password"
@@ -76,11 +101,7 @@ export default function LoginPage() {
                 className="bg-background"
               />
             </div>
-            <Button
-              type="submit"
-              className="w-full mt-6"
-              disabled={login.isPending}
-            >
+            <Button type="submit" className="w-full mt-6" disabled={login.isPending}>
               {login.isPending ? "Entrando..." : "Entrar"}
             </Button>
           </form>

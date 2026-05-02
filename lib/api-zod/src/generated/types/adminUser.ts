@@ -6,12 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AdminUserRole } from "./adminUserRole";
+import type { AdminUserStatus } from "./adminUserStatus";
 
 export interface AdminUser {
   id: number;
   name: string;
   email: string;
   role: AdminUserRole;
+  status: AdminUserStatus;
   createdAt: Date;
   attendanceCount: number;
 }

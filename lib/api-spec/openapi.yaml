@@ -45,11 +45,11 @@ paths:
               $ref: "#/components/schemas/RegisterBody"
       responses:
         "201":
-          description: User created
+          description: User created (pending approval)
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AuthUser"
+                $ref: "#/components/schemas/RegisterResponse"
         "409":
           description: Email already in use
           content:
@@ -76,7 +76,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuthUser"
         "401":
-          description: Invalid credentials
+          description: Invalid credentials or account not active
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Account pending or blocked
           content:
             application/json:
               schema:
@@ -275,6 +281,44 @@ paths:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
 
+  /admin/users/{id}/status:
+    patch:
+      operationId: adminUpdateUserStatus
+      tags: [admin]
+      summary: Update user status (approve/block/unblock)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserStatusBody"
+      responses:
+        "200":
+          description: Status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /admin/stats:
+    get:
+      operationId: adminGetStats
+      tags: [admin]
+      summary: Get admin dashboard statistics
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+
 components:
   schemas:
     HealthStatus:
@@ -312,6 +356,16 @@ components:
           minLength: 6
       required: [name, email, password]
 
+    RegisterResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        status:
+          type: string
+          enum: [pending]
+      required: [message, status]
+
     LoginBody:
       type: object
       properties:
@@ -334,10 +388,13 @@ components:
         role:
           type: string
           enum: [doctor, admin]
+        status:
+          type: string
+          enum: [pending, active, blocked]
         createdAt:
           type: string
           format: date-time
-      required: [id, name, email, role, createdAt]
+      required: [id, name, email, role, status, createdAt]
 
     AdminUser:
       type: object
@@ -351,12 +408,38 @@ components:
         role:
           type: string
           enum: [doctor, admin]
+        status:
+          type: string
+          enum: [pending, active, blocked]
         createdAt:
           type: string
           format: date-time
         attendanceCount:
           type: integer
-      required: [id, name, email, role, createdAt, attendanceCount]
+      required: [id, name, email, role, status, createdAt, attendanceCount]
+
+    UpdateUserStatusBody:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [active, blocked]
+      required: [status]
+
+    AdminStats:
+      type: object
+      properties:
+        totalUsers:
+          type: integer
+        activeUsers:
+          type: integer
+        pendingUsers:
+          type: integer
+        blockedUsers:
+          type: integer
+        totalAttendances:
+          type: integer
+      required: [totalUsers, activeUsers, pendingUsers, blockedUsers, totalAttendances]
 
     Attendance:
       type: object

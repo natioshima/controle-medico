@@ -25,7 +25,7 @@ export default function SummaryPage() {
 
   const { refetch: fetchCsv } = useExportAttendancesCsv(
     { month, year },
-    { query: { enabled: false } }
+    { query: { enabled: false, queryKey: ["exportAttendancesCsv", { month, year }] } }
   );
 
   const handlePreviousMonth = () => setCurrentDate(subMonths(currentDate, 1));

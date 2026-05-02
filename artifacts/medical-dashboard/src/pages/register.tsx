@@ -1,22 +1,21 @@
 import { useState } from "react";
-import { useLocation, Link } from "wouter";
+import { Link } from "wouter";
 import { useRegister } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, Clock } from "lucide-react";
 
 export default function RegisterPage() {
-  const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const queryClient = useQueryClient();
   const register = useRegister();
-  
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [done, setDone] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,19 +23,53 @@ export default function RegisterPage() {
       { data: { name, email, password } },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries();
-          setLocation("/");
+          setDone(true);
         },
         onError: (err) => {
           toast({
             title: "Erro ao registrar",
-            description: err.message || "Verifique os dados e tente novamente.",
+            description: (err as { message?: string })?.message || "Verifique os dados e tente novamente.",
             variant: "destructive",
           });
         },
       }
     );
   };
+
+  if (done) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
+        <Card className="w-full max-w-md shadow-lg border-border">
+          <CardContent className="pt-10 pb-10 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-amber-100">
+              <Clock className="h-8 w-8 text-amber-500" />
+            </div>
+            <h2 className="text-xl font-bold text-gray-900 mb-2">Conta criada com sucesso!</h2>
+            <p className="text-muted-foreground text-sm mb-6">
+              Sua conta está <strong>aguardando aprovação</strong> do administrador.
+              Você receberá acesso assim que sua conta for aprovada.
+            </p>
+            <div className="rounded-lg bg-amber-50 border border-amber-200 p-4 text-left mb-6">
+              <div className="flex items-start gap-3">
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+                <div className="text-sm text-amber-800">
+                  <p className="font-semibold mb-1">O que acontece agora?</p>
+                  <ul className="space-y-1 list-disc list-inside text-amber-700">
+                    <li>O administrador será notificado</li>
+                    <li>Sua conta será revisada</li>
+                    <li>Após aprovação, você pode fazer login</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            <Link href="/login" className="text-sm font-medium text-primary hover:underline">
+              Voltar para o login
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
@@ -47,7 +80,7 @@ export default function RegisterPage() {
           </div>
           <CardTitle className="text-2xl font-bold tracking-tight text-primary">Criar Conta</CardTitle>
           <CardDescription className="text-muted-foreground">
-            Cadastre-se para começar a usar a Agenda Médica
+            Após o cadastro, aguarde a aprovação do administrador
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -56,7 +89,7 @@ export default function RegisterPage() {
               <Label htmlFor="name">Nome Completo</Label>
               <Input
                 id="name"
-                placeholder="Dr. João Silva"
+                placeholder="Dra. Ana Silva"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -83,14 +116,11 @@ export default function RegisterPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                minLength={6}
                 className="bg-background"
               />
             </div>
-            <Button
-              type="submit"
-              className="w-full mt-6"
-              disabled={register.isPending}
-            >
+            <Button type="submit" className="w-full mt-6" disabled={register.isPending}>
               {register.isPending ? "Criando conta..." : "Criar conta"}
             </Button>
           </form>
