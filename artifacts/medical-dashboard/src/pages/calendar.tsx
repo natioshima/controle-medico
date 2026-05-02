@@ -1,218 +1,373 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
-import { format, addWeeks, subWeeks, startOfWeek, endOfWeek, eachDayOfInterval, isSameDay, getDay } from "date-fns";
+import {
+  format,
+  addMonths,
+  subMonths,
+  startOfMonth,
+  endOfMonth,
+  eachDayOfInterval,
+  isSameDay,
+  getDay,
+  getDaysInMonth,
+} from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, Copy, Plus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { useListAttendances, useUpsertAttendance, getListAttendancesQueryKey } from "@workspace/api-client-react";
+import {
+  useListAttendances,
+  useUpsertAttendance,
+  getListAttendancesQueryKey,
+} from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 
 type Period = "morning" | "afternoon";
+
+const DAY_HEADERS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+
+function getMonthWeeks(year: number, month: number): (Date | null)[][] {
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month, getDaysInMonth(firstDay));
+
+  const allDays = eachDayOfInterval({ start: firstDay, end: lastDay });
+
+  // getDay returns 0=Sun, 1=Mon ... 6=Sat
+  // We want Mon=0, so shift: (getDay - 1 + 7) % 7
+  const startOffset = (getDay(firstDay) - 1 + 7) % 7;
+
+  const cells: (Date | null)[] = [
+    ...Array<null>(startOffset).fill(null),
+    ...allDays,
+  ];
+
+  // Pad to full weeks at the end
+  while (cells.length % 7 !== 0) cells.push(null);
+
+  const weeks: (Date | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) {
+    weeks.push(cells.slice(i, i + 7));
+  }
+  return weeks;
+}
 
 export default function CalendarPage() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const startOfCurrentWeek = startOfWeek(currentDate, { weekStartsOn: 1 });
-  const endOfCurrentWeek = endOfWeek(currentDate, { weekStartsOn: 1 });
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth(); // 0-indexed
+
+  const weeks = useMemo(() => getMonthWeeks(year, month), [year, month]);
 
   const { data: attendances = [] } = useListAttendances({
-    month: currentDate.getMonth() + 1,
-    year: currentDate.getFullYear()
+    month: month + 1,
+    year,
   });
 
   const upsertMutation = useUpsertAttendance();
   const upsertMutationRef = useRef(upsertMutation.mutate);
   upsertMutationRef.current = upsertMutation.mutate;
 
-  const days = useMemo(() => {
-    return eachDayOfInterval({ start: startOfCurrentWeek, end: endOfCurrentWeek });
-  }, [startOfCurrentWeek, endOfCurrentWeek]);
-
-  const handlePreviousWeek = () => setCurrentDate(subWeeks(currentDate, 1));
-  const handleNextWeek = () => setCurrentDate(addWeeks(currentDate, 1));
+  const handlePreviousMonth = () => setCurrentDate(subMonths(currentDate, 1));
+  const handleNextMonth = () => setCurrentDate(addMonths(currentDate, 1));
   const handleToday = () => setCurrentDate(new Date());
 
-  const handleCopyWeek = () => {
-    let summaryText = `Resumo da semana: ${format(startOfCurrentWeek, "dd/MM")} a ${format(endOfCurrentWeek, "dd/MM")}\n\n`;
-    
-    days.forEach(day => {
+  const handleCopyMonth = () => {
+    const monthLabel = format(currentDate, "MMMM 'de' yyyy", { locale: ptBR });
+    let text = `Resumo de ${monthLabel}\n\n`;
+
+    const allDays = weeks.flat().filter((d): d is Date => d !== null);
+    allDays.forEach((day) => {
       const dateStr = format(day, "yyyy-MM-dd");
-      const morning = attendances.find(a => a.date === dateStr && a.period === "morning");
-      const afternoon = attendances.find(a => a.date === dateStr && a.period === "afternoon");
-      
+      const dayOfWeek = getDay(day);
+      const morning = attendances.find(
+        (a) => a.date === dateStr && a.period === "morning"
+      );
+      const afternoon = attendances.find(
+        (a) => a.date === dateStr && a.period === "afternoon"
+      );
       const dayName = format(day, "EEEE", { locale: ptBR });
-      
-      summaryText += `${dayName} (${format(day, "dd/MM")}):\n`;
-      summaryText += `  Manhã: ${morning?.patients || 0} pacientes, ${morning?.exams || 0} exames\n`;
-      if (getDay(day) !== 2 && getDay(day) !== 6) { // Tuesday is 2, Saturday is 6
-        summaryText += `  Tarde: ${afternoon?.patients || 0} pacientes, ${afternoon?.exams || 0} exames\n`;
+      text += `${dayName} (${format(day, "dd/MM")}):\n`;
+      text += `  Manhã: ${morning?.patients || 0} pacientes, ${morning?.exams || 0} exames\n`;
+      if (dayOfWeek !== 2 && dayOfWeek !== 6) {
+        text += `  Tarde: ${afternoon?.patients || 0} pacientes, ${afternoon?.exams || 0} exames\n`;
       }
-      summaryText += "\n";
+      text += "\n";
     });
 
-    navigator.clipboard.writeText(summaryText);
+    navigator.clipboard.writeText(text);
     toast({
-      title: "Semana copiada",
-      description: "O resumo da semana foi copiado para a área de transferência.",
+      title: "Mês copiado",
+      description: "O resumo do mês foi copiado para a área de transferência.",
     });
   };
 
-  const handleUpdate = useCallback((dateStr: string, period: Period, field: "patients" | "exams", value: number) => {
-    const existing = attendances.find(a => a.date === dateStr && a.period === period);
-    const data = {
-      patients: field === "patients" ? value : (existing?.patients || 0),
-      exams: field === "exams" ? value : (existing?.exams || 0),
-    };
+  const handleUpdate = useCallback(
+    (
+      dateStr: string,
+      period: Period,
+      field: "patients" | "exams",
+      value: number
+    ) => {
+      const existing = attendances.find(
+        (a) => a.date === dateStr && a.period === period
+      );
+      const data = {
+        patients: field === "patients" ? value : existing?.patients || 0,
+        exams: field === "exams" ? value : existing?.exams || 0,
+      };
 
-    upsertMutationRef.current(
-      { date: dateStr, period, data },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListAttendancesQueryKey() });
-        },
-        onError: () => {
-          toast({
-            variant: "destructive",
-            title: "Erro ao salvar",
-            description: "Não foi possível salvar as alterações.",
-          });
+      upsertMutationRef.current(
+        { date: dateStr, period, data },
+        {
+          onSuccess: () => {
+            queryClient.invalidateQueries({
+              queryKey: getListAttendancesQueryKey(),
+            });
+          },
+          onError: () => {
+            toast({
+              variant: "destructive",
+              title: "Erro ao salvar",
+              description: "Não foi possível salvar as alterações.",
+            });
+          },
         }
-      }
-    );
-  }, [attendances, queryClient, toast]);
+      );
+    },
+    [attendances, queryClient, toast]
+  );
+
+  const monthLabel = format(currentDate, "MMMM 'de' yyyy", {
+    locale: ptBR,
+  }).replace(/^\w/, (c) => c.toUpperCase());
 
   return (
     <div className="container mx-auto py-8 px-4">
-      <div className="mb-8 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+      {/* Header */}
+      <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900">Agenda Semanal</h1>
-          <p className="text-muted-foreground mt-1">
-            {format(startOfCurrentWeek, "MMMM 'de' yyyy", { locale: ptBR }).replace(/^\w/, c => c.toUpperCase())}
+          <h1 className="text-3xl font-bold tracking-tight text-gray-900">
+            Agenda Médica
+          </h1>
+          <p className="text-muted-foreground mt-1 text-lg font-medium">
+            {monthLabel}
           </p>
         </div>
-        
+
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" onClick={handlePreviousWeek}>
+          <Button variant="outline" size="icon" onClick={handlePreviousMonth} data-testid="btn-prev-month">
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <Button variant="outline" onClick={handleToday}>
+          <Button variant="outline" onClick={handleToday} data-testid="btn-today">
             Hoje
           </Button>
-          <Button variant="outline" size="icon" onClick={handleNextWeek}>
+          <Button variant="outline" size="icon" onClick={handleNextMonth} data-testid="btn-next-month">
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <div className="ml-2 h-6 w-px bg-border"></div>
-          <Button variant="secondary" className="gap-2" onClick={handleCopyWeek}>
+          <div className="ml-2 h-6 w-px bg-border" />
+          <Button
+            variant="secondary"
+            className="gap-2"
+            onClick={handleCopyMonth}
+            data-testid="btn-copy-month"
+          >
             <Copy className="h-4 w-4" />
-            Copiar semana
+            Copiar mês
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-7">
-        {days.map((day) => {
-          const dateStr = format(day, "yyyy-MM-dd");
-          const isToday = isSameDay(day, new Date());
-          const dayOfWeek = getDay(day); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
-          
-          const hasAfternoon = dayOfWeek !== 2 && dayOfWeek !== 6;
-          
-          const morningRecord = attendances.find(a => a.date === dateStr && a.period === "morning");
-          const afternoonRecord = attendances.find(a => a.date === dateStr && a.period === "afternoon");
+      {/* Calendar grid */}
+      <div className="w-full overflow-x-auto">
+        <div style={{ minWidth: 700 }}>
+          {/* Day-of-week headers */}
+          <div className="grid grid-cols-7 gap-1 mb-1">
+            {DAY_HEADERS.map((h) => (
+              <div
+                key={h}
+                className="text-center text-xs font-semibold uppercase tracking-widest text-muted-foreground py-2"
+              >
+                {h}
+              </div>
+            ))}
+          </div>
 
-          const totalPatients = (morningRecord?.patients || 0) + (afternoonRecord?.patients || 0);
-          const totalExams = (morningRecord?.exams || 0) + (afternoonRecord?.exams || 0);
+          {/* Weeks */}
+          <div className="flex flex-col gap-1">
+            {weeks.map((week, wi) => (
+              <div key={wi} className="grid grid-cols-7 gap-1">
+                {week.map((day, di) => {
+                  if (!day) {
+                    return (
+                      <div
+                        key={`empty-${wi}-${di}`}
+                        className="rounded-lg bg-muted/20 border border-dashed border-muted/40 min-h-[160px]"
+                      />
+                    );
+                  }
 
-          return (
-            <Tooltip key={dateStr}>
-              <TooltipTrigger asChild>
-                <Card className={`overflow-hidden transition-all duration-200 ${isToday ? "ring-2 ring-primary ring-offset-2" : "hover:border-primary/50"}`}>
-                  <div className={`p-3 text-center border-b ${isToday ? "bg-primary text-primary-foreground" : "bg-muted/50"}`}>
-                    <div className="text-xs font-medium uppercase tracking-wider opacity-80">
-                      {format(day, "EEE", { locale: ptBR })}
-                    </div>
-                    <div className="text-2xl font-bold mt-0.5">
-                      {format(day, "dd")}
-                    </div>
-                  </div>
-                  
-                  <div className="flex flex-col h-full divide-y">
-                    {/* Morning Section */}
-                    <div className="p-3">
-                      <div className="mb-2 text-xs font-semibold text-muted-foreground uppercase">Manhã</div>
-                      <div className="space-y-3">
-                        <PeriodCounter 
-                          label="Pacientes" 
-                          value={morningRecord?.patients || 0} 
-                          onChange={(val) => handleUpdate(dateStr, "morning", "patients", val)}
-                        />
-                        <PeriodCounter 
-                          label="Exames" 
-                          value={morningRecord?.exams || 0} 
-                          onChange={(val) => handleUpdate(dateStr, "morning", "exams", val)}
-                        />
-                      </div>
-                    </div>
+                  const dateStr = format(day, "yyyy-MM-dd");
+                  const isToday = isSameDay(day, new Date());
+                  const dayOfWeek = getDay(day); // 0=Sun,1=Mon,2=Tue,6=Sat
+                  const hasAfternoon = dayOfWeek !== 2 && dayOfWeek !== 6;
 
-                    {/* Afternoon Section */}
-                    {hasAfternoon ? (
-                      <div className="p-3 bg-muted/20">
-                        <div className="mb-2 text-xs font-semibold text-muted-foreground uppercase">Tarde</div>
-                        <div className="space-y-3">
-                          <PeriodCounter 
-                            label="Pacientes" 
-                            value={afternoonRecord?.patients || 0} 
-                            onChange={(val) => handleUpdate(dateStr, "afternoon", "patients", val)}
-                          />
-                          <PeriodCounter 
-                            label="Exames" 
-                            value={afternoonRecord?.exams || 0} 
-                            onChange={(val) => handleUpdate(dateStr, "afternoon", "exams", val)}
-                          />
+                  const morningRecord = attendances.find(
+                    (a) => a.date === dateStr && a.period === "morning"
+                  );
+                  const afternoonRecord = attendances.find(
+                    (a) => a.date === dateStr && a.period === "afternoon"
+                  );
+
+                  const totalPatients =
+                    (morningRecord?.patients || 0) +
+                    (afternoonRecord?.patients || 0);
+                  const totalExams =
+                    (morningRecord?.exams || 0) + (afternoonRecord?.exams || 0);
+
+                  return (
+                    <Tooltip key={dateStr}>
+                      <TooltipTrigger asChild>
+                        <Card
+                          data-testid={`day-card-${dateStr}`}
+                          className={`overflow-hidden transition-all duration-150 cursor-default ${
+                            isToday
+                              ? "ring-2 ring-primary ring-offset-1 shadow-md"
+                              : "hover:border-primary/40 hover:shadow-sm"
+                          }`}
+                        >
+                          {/* Day header */}
+                          <div
+                            className={`px-2 py-1.5 text-center border-b ${
+                              isToday
+                                ? "bg-primary text-primary-foreground"
+                                : "bg-muted/40"
+                            }`}
+                          >
+                            <div className="text-[10px] font-semibold uppercase tracking-wider opacity-70">
+                              {format(day, "EEE", { locale: ptBR })}
+                            </div>
+                            <div className="text-xl font-bold leading-tight">
+                              {format(day, "dd")}
+                            </div>
+                          </div>
+
+                          {/* Morning */}
+                          <div className="p-2">
+                            <div className="mb-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
+                              Manhã
+                            </div>
+                            <div className="space-y-1.5">
+                              <PeriodCounter
+                                label="Pacientes"
+                                value={morningRecord?.patients || 0}
+                                onChange={(val) =>
+                                  handleUpdate(
+                                    dateStr,
+                                    "morning",
+                                    "patients",
+                                    val
+                                  )
+                                }
+                                testId={`${dateStr}-morning-patients`}
+                              />
+                              <PeriodCounter
+                                label="Exames"
+                                value={morningRecord?.exams || 0}
+                                onChange={(val) =>
+                                  handleUpdate(dateStr, "morning", "exams", val)
+                                }
+                                testId={`${dateStr}-morning-exams`}
+                              />
+                            </div>
+                          </div>
+
+                          {/* Afternoon */}
+                          {hasAfternoon ? (
+                            <div className="p-2 border-t bg-muted/10">
+                              <div className="mb-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
+                                Tarde
+                              </div>
+                              <div className="space-y-1.5">
+                                <PeriodCounter
+                                  label="Pacientes"
+                                  value={afternoonRecord?.patients || 0}
+                                  onChange={(val) =>
+                                    handleUpdate(
+                                      dateStr,
+                                      "afternoon",
+                                      "patients",
+                                      val
+                                    )
+                                  }
+                                  testId={`${dateStr}-afternoon-patients`}
+                                />
+                                <PeriodCounter
+                                  label="Exames"
+                                  value={afternoonRecord?.exams || 0}
+                                  onChange={(val) =>
+                                    handleUpdate(
+                                      dateStr,
+                                      "afternoon",
+                                      "exams",
+                                      val
+                                    )
+                                  }
+                                  testId={`${dateStr}-afternoon-exams`}
+                                />
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="border-t px-2 py-1 text-[10px] text-muted-foreground/50 italic text-center bg-muted/5">
+                              Sem atendimento
+                            </div>
+                          )}
+                        </Card>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <div className="space-y-1 text-sm">
+                          <p className="font-semibold">
+                            {format(day, "dd 'de' MMMM", { locale: ptBR })}
+                          </p>
+                          <p>Pacientes: {totalPatients}</p>
+                          <p>Exames: {totalExams}</p>
                         </div>
-                      </div>
-                    ) : (
-                      <div className="p-3 flex-1 flex items-center justify-center text-xs text-muted-foreground/60 bg-muted/10 italic">
-                        Sem atendimento
-                      </div>
-                    )}
-                  </div>
-                </Card>
-              </TooltipTrigger>
-              <TooltipContent>
-                <div className="space-y-1 text-sm">
-                  <p className="font-semibold">{format(day, "dd 'de' MMMM", { locale: ptBR })}</p>
-                  <p>Total de pacientes: {totalPatients}</p>
-                  <p>Total de exames: {totalExams}</p>
-                </div>
-              </TooltipContent>
-            </Tooltip>
-          );
-        })}
+                      </TooltipContent>
+                    </Tooltip>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
 }
 
-function PeriodCounter({ 
-  label, 
-  value, 
-  onChange 
-}: { 
-  label: string; 
-  value: number; 
+function PeriodCounter({
+  label,
+  value,
+  onChange,
+  testId,
+}: {
+  label: string;
+  value: number;
   onChange: (val: number) => void;
+  testId: string;
 }) {
   const [localValue, setLocalValue] = useState(value.toString());
-  
-  // Sync local value when external value changes
+
   useEffect(() => {
     setLocalValue(value.toString());
   }, [value]);
@@ -226,33 +381,35 @@ function PeriodCounter({
   const handleBlur = () => {
     const parsed = parseInt(localValue, 10);
     if (!isNaN(parsed) && parsed >= 0) {
-      if (parsed !== value) {
-        onChange(parsed);
-      }
+      if (parsed !== value) onChange(parsed);
     } else {
       setLocalValue(value.toString());
     }
   };
 
   return (
-    <div className="flex items-center justify-between gap-2">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      <div className="flex items-center gap-1">
-        <Button 
-          variant="outline" 
-          size="icon" 
-          className="h-6 w-6 rounded-sm text-primary hover:bg-primary/10 hover:text-primary transition-colors"
+    <div className="flex items-center justify-between gap-1">
+      <Label className="text-[10px] text-muted-foreground leading-none">
+        {label}
+      </Label>
+      <div className="flex items-center gap-0.5">
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-5 w-5 rounded-sm text-primary hover:bg-primary/10 hover:text-primary transition-colors"
           onClick={handleIncrement}
+          data-testid={`btn-increment-${testId}`}
         >
-          <Plus className="h-3 w-3" />
+          <Plus className="h-2.5 w-2.5" />
         </Button>
-        <Input 
-          type="number" 
+        <Input
+          type="number"
           min="0"
           value={localValue}
           onChange={(e) => setLocalValue(e.target.value)}
           onBlur={handleBlur}
-          className="h-6 w-12 text-center text-xs px-1 hide-spin-button bg-transparent border-transparent hover:border-input focus-visible:border-input focus-visible:ring-1 focus-visible:ring-primary/30"
+          data-testid={`input-${testId}`}
+          className="h-5 w-10 text-center text-[11px] px-0.5 hide-spin-button bg-transparent border-transparent hover:border-input focus-visible:border-input focus-visible:ring-1 focus-visible:ring-primary/30"
         />
       </div>
     </div>
