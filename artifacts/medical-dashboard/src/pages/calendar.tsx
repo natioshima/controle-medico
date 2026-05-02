@@ -30,25 +30,26 @@ import { useToast } from "@/hooks/use-toast";
 
 type Period = "morning" | "afternoon";
 
-// 6-day week: Mon–Sat (no Sunday)
 const DAY_HEADERS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
+// Each card is this wide — never changes
+const CARD_WIDTH = 200;
+const GAP = 8;
+const TOTAL_CALENDAR_WIDTH = CARD_WIDTH * 6 + GAP * 5;
+
 /**
- * Build a list of 6-column weeks for the given month.
- * Sundays are completely excluded from the grid.
- * Empty cells (null) represent days before the 1st of the month in that row.
+ * Build 6-column weeks (Mon–Sat) for a given month.
+ * Sundays are completely excluded.
  */
 function getMonthWeeks(year: number, month: number): (Date | null)[][] {
   const firstDay = new Date(year, month, 1);
   const lastDay = new Date(year, month, getDaysInMonth(firstDay));
 
-  // All days of the month, excluding Sundays (getDay() === 0)
   const workDays = eachDayOfInterval({ start: firstDay, end: lastDay }).filter(
     (d) => getDay(d) !== 0
   );
 
-  // How many empty cells before the first work-day?
-  // Mon=1→0, Tue=2→1, Wed=3→2, Thu=4→3, Fri=5→4, Sat=6→5, Sun=0→0
+  // Mon=1→offset 0, Tue=2→1, …, Sat=6→5, Sun=0→0 (already skipped)
   const firstDow = getDay(firstDay);
   const offset = firstDow === 0 ? 0 : firstDow - 1;
 
@@ -57,7 +58,6 @@ function getMonthWeeks(year: number, month: number): (Date | null)[][] {
     ...workDays,
   ];
 
-  // Pad to a multiple of 6
   while (cells.length % 6 !== 0) cells.push(null);
 
   const weeks: (Date | null)[][] = [];
@@ -73,7 +73,7 @@ export default function CalendarPage() {
   const queryClient = useQueryClient();
 
   const year = currentDate.getFullYear();
-  const month = currentDate.getMonth(); // 0-indexed
+  const month = currentDate.getMonth();
 
   const weeks = useMemo(() => getMonthWeeks(year, month), [year, month]);
 
@@ -93,7 +93,6 @@ export default function CalendarPage() {
   const handleCopyMonth = () => {
     const monthLabel = format(currentDate, "MMMM 'de' yyyy", { locale: ptBR });
     let text = `Resumo de ${monthLabel}\n\n`;
-
     weeks
       .flat()
       .filter((d): d is Date => d !== null)
@@ -106,8 +105,7 @@ export default function CalendarPage() {
         const afternoon = attendances.find(
           (a) => a.date === dateStr && a.period === "afternoon"
         );
-        const dayName = format(day, "EEEE", { locale: ptBR });
-        text += `${dayName} (${format(day, "dd/MM")}):\n`;
+        text += `${format(day, "EEEE", { locale: ptBR })} (${format(day, "dd/MM")}):\n`;
         text += `  Manhã: ${morning?.patients ?? 0} pacientes, ${morning?.exams ?? 0} exames\n`;
         if (dow !== 2 && dow !== 6) {
           text += `  Tarde: ${afternoon?.patients ?? 0} pacientes, ${afternoon?.exams ?? 0} exames\n`;
@@ -123,12 +121,7 @@ export default function CalendarPage() {
   };
 
   const handleUpdate = useCallback(
-    (
-      dateStr: string,
-      period: Period,
-      field: "patients" | "exams",
-      value: number
-    ) => {
+    (dateStr: string, period: Period, field: "patients" | "exams", value: number) => {
       const existing = attendances.find(
         (a) => a.date === dateStr && a.period === period
       );
@@ -136,14 +129,11 @@ export default function CalendarPage() {
         patients: field === "patients" ? value : (existing?.patients ?? 0),
         exams: field === "exams" ? value : (existing?.exams ?? 0),
       };
-
       upsertMutationRef.current(
         { date: dateStr, period, data },
         {
           onSuccess: () => {
-            queryClient.invalidateQueries({
-              queryKey: getListAttendancesQueryKey(),
-            });
+            queryClient.invalidateQueries({ queryKey: getListAttendancesQueryKey() });
           },
           onError: () => {
             toast({
@@ -164,64 +154,97 @@ export default function CalendarPage() {
   );
 
   return (
-    <div className="container mx-auto py-8 px-4">
-      {/* Header */}
-      <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900">
-            Agenda Médica
-          </h1>
-          <p className="text-muted-foreground mt-1 text-lg font-medium">
-            {monthLabel}
-          </p>
-        </div>
+    <div style={{ width: "100%" }}>
+      {/* ── Header (contained, never clips) ── */}
+      <div style={{ padding: "32px 24px 16px" }}>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 16,
+            marginBottom: 24,
+          }}
+        >
+          <div>
+            <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0, color: "#111827" }}>
+              Agenda Médica
+            </h1>
+            <p style={{ margin: "4px 0 0", fontSize: 18, fontWeight: 500, color: "#6b7280" }}>
+              {monthLabel}
+            </p>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={handlePreviousMonth}
-            data-testid="btn-prev-month"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="outline"
-            onClick={handleToday}
-            data-testid="btn-today"
-          >
-            Hoje
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={handleNextMonth}
-            data-testid="btn-next-month"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-          <div className="ml-2 h-6 w-px bg-border" />
-          <Button
-            variant="secondary"
-            className="gap-2"
-            onClick={handleCopyMonth}
-            data-testid="btn-copy-month"
-          >
-            <Copy className="h-4 w-4" />
-            Copiar mês
-          </Button>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handlePreviousMonth}
+              data-testid="btn-prev-month"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button variant="outline" onClick={handleToday} data-testid="btn-today">
+              Hoje
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handleNextMonth}
+              data-testid="btn-next-month"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+            <div style={{ width: 1, height: 24, background: "#e5e7eb", margin: "0 4px" }} />
+            <Button
+              variant="secondary"
+              style={{ display: "flex", alignItems: "center", gap: 8 }}
+              onClick={handleCopyMonth}
+              data-testid="btn-copy-month"
+            >
+              <Copy className="h-4 w-4" />
+              Copiar mês
+            </Button>
+          </div>
         </div>
       </div>
 
-      {/* Calendar — fixed-width columns, horizontal scroll when needed */}
-      <div className="w-full overflow-x-auto pb-4">
-        <div style={{ minWidth: 1140 }}>
-          {/* Column headers: Mon–Sat */}
-          <div className="grid gap-2 mb-2" style={{ gridTemplateColumns: "repeat(6, minmax(180px, 1fr))" }}>
+      {/* ── Calendar (full-width, always scrolls horizontally — never clips) ── */}
+      <div
+        data-testid="calendar-scroll-container"
+        style={{
+          width: "100%",
+          overflowX: "auto",
+          overflowY: "visible",
+          paddingLeft: 24,
+          paddingRight: 24,
+          paddingBottom: 40,
+          boxSizing: "border-box",
+        }}
+      >
+        <div style={{ minWidth: TOTAL_CALENDAR_WIDTH, width: "max-content" }}>
+          {/* Day-of-week headers */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: `repeat(6, ${CARD_WIDTH}px)`,
+              gap: GAP,
+              marginBottom: GAP,
+            }}
+          >
             {DAY_HEADERS.map((h) => (
               <div
                 key={h}
-                className="text-center text-sm font-semibold uppercase tracking-widest text-muted-foreground py-2"
+                style={{
+                  textAlign: "center",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.1em",
+                  color: "#6b7280",
+                  padding: "8px 0",
+                }}
               >
                 {h}
               </div>
@@ -229,16 +252,28 @@ export default function CalendarPage() {
           </div>
 
           {/* Weeks */}
-          <div className="flex flex-col gap-2">
+          <div style={{ display: "flex", flexDirection: "column", gap: GAP }}>
             {weeks.map((week, wi) => (
-              <div key={wi} className="grid gap-2" style={{ gridTemplateColumns: "repeat(6, minmax(180px, 1fr))" }}>
+              <div
+                key={wi}
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: `repeat(6, ${CARD_WIDTH}px)`,
+                  gap: GAP,
+                }}
+              >
                 {week.map((day, di) => {
                   if (!day) {
                     return (
                       <div
                         key={`empty-${wi}-${di}`}
-                        className="rounded-xl bg-muted/20 border border-dashed border-muted/40"
-                        style={{ minHeight: 180 }}
+                        style={{
+                          width: CARD_WIDTH,
+                          minHeight: 200,
+                          borderRadius: 12,
+                          background: "#f9fafb",
+                          border: "1.5px dashed #e5e7eb",
+                        }}
                       />
                     );
                   }
@@ -265,63 +300,97 @@ export default function CalendarPage() {
                       <TooltipTrigger asChild>
                         <Card
                           data-testid={`day-card-${dateStr}`}
-                          className={`overflow-hidden transition-all duration-150 cursor-default ${
-                            isToday
-                              ? "ring-2 ring-primary ring-offset-2 shadow-lg"
-                              : "hover:border-primary/40 hover:shadow-sm"
-                          }`}
+                          style={{
+                            width: CARD_WIDTH,
+                            overflow: "hidden",
+                            outline: isToday ? "2px solid hsl(var(--primary))" : undefined,
+                            outlineOffset: isToday ? 2 : undefined,
+                            boxShadow: isToday ? "0 4px 12px rgba(0,0,0,0.1)" : undefined,
+                            transition: "box-shadow 0.15s, border-color 0.15s",
+                          }}
                         >
                           {/* Day header */}
                           <div
-                            className={`px-4 py-3 text-center border-b ${
-                              isToday
-                                ? "bg-primary text-primary-foreground"
-                                : "bg-muted/40"
-                            }`}
+                            style={{
+                              padding: "10px 14px",
+                              textAlign: "center",
+                              borderBottom: "1px solid #e5e7eb",
+                              background: isToday ? "hsl(var(--primary))" : "#f3f4f6",
+                              color: isToday ? "hsl(var(--primary-foreground))" : "inherit",
+                            }}
                           >
-                            <div className="text-xs font-semibold uppercase tracking-wider opacity-70 mb-0.5">
+                            <div
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 600,
+                                textTransform: "uppercase",
+                                letterSpacing: "0.05em",
+                                opacity: 0.7,
+                                marginBottom: 2,
+                              }}
+                            >
                               {format(day, "EEEE", { locale: ptBR })}
                             </div>
-                            <div className="text-3xl font-bold leading-tight">
+                            <div style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.1 }}>
                               {format(day, "dd")}
                             </div>
-                            <div className="text-xs opacity-60 mt-0.5">
+                            <div style={{ fontSize: 11, opacity: 0.6, marginTop: 2 }}>
                               {format(day, "MM/yyyy")}
                             </div>
                           </div>
 
                           {/* Morning */}
-                          <div className="px-4 py-3">
-                            <div className="mb-3 text-xs font-bold text-muted-foreground uppercase tracking-widest">
+                          <div style={{ padding: "12px 14px" }}>
+                            <div
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 700,
+                                textTransform: "uppercase",
+                                letterSpacing: "0.1em",
+                                color: "#6b7280",
+                                marginBottom: 10,
+                              }}
+                            >
                               Manhã
                             </div>
-                            <div className="space-y-2.5">
+                            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                               <PeriodCounter
                                 label="Pacientes"
                                 value={morningRec?.patients ?? 0}
-                                onChange={(v) =>
-                                  handleUpdate(dateStr, "morning", "patients", v)
-                                }
+                                onChange={(v) => handleUpdate(dateStr, "morning", "patients", v)}
                                 testId={`${dateStr}-morning-patients`}
                               />
                               <PeriodCounter
                                 label="Exames"
                                 value={morningRec?.exams ?? 0}
-                                onChange={(v) =>
-                                  handleUpdate(dateStr, "morning", "exams", v)
-                                }
+                                onChange={(v) => handleUpdate(dateStr, "morning", "exams", v)}
                                 testId={`${dateStr}-morning-exams`}
                               />
                             </div>
                           </div>
 
-                          {/* Afternoon or "no attendance" note */}
+                          {/* Afternoon */}
                           {hasAfternoon ? (
-                            <div className="px-4 py-3 border-t bg-muted/10">
-                              <div className="mb-3 text-xs font-bold text-muted-foreground uppercase tracking-widest">
+                            <div
+                              style={{
+                                padding: "12px 14px",
+                                borderTop: "1px solid #e5e7eb",
+                                background: "#fafafa",
+                              }}
+                            >
+                              <div
+                                style={{
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                  textTransform: "uppercase",
+                                  letterSpacing: "0.1em",
+                                  color: "#6b7280",
+                                  marginBottom: 10,
+                                }}
+                              >
                                 Tarde
                               </div>
-                              <div className="space-y-2.5">
+                              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                                 <PeriodCounter
                                   label="Pacientes"
                                   value={afternoonRec?.patients ?? 0}
@@ -341,15 +410,25 @@ export default function CalendarPage() {
                               </div>
                             </div>
                           ) : (
-                            <div className="border-t px-4 py-3 text-xs text-muted-foreground/50 italic text-center bg-muted/5">
+                            <div
+                              style={{
+                                borderTop: "1px solid #e5e7eb",
+                                padding: "10px 14px",
+                                fontSize: 11,
+                                color: "#9ca3af",
+                                fontStyle: "italic",
+                                textAlign: "center",
+                                background: "#fafafa",
+                              }}
+                            >
                               Sem atendimento à tarde
                             </div>
                           )}
                         </Card>
                       </TooltipTrigger>
                       <TooltipContent>
-                        <div className="space-y-1 text-sm">
-                          <p className="font-semibold">
+                        <div style={{ fontSize: 13 }}>
+                          <p style={{ fontWeight: 600, marginBottom: 4 }}>
                             {format(day, "dd 'de' MMMM", { locale: ptBR })}
                           </p>
                           <p>Pacientes: {totalPatients}</p>
@@ -401,19 +480,34 @@ function PeriodCounter({
   };
 
   return (
-    <div className="flex items-center justify-between gap-1">
-      <Label className="text-[10px] text-muted-foreground leading-none">
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 4,
+      }}
+    >
+      <Label
+        style={{ fontSize: 12, color: "#374151", whiteSpace: "nowrap", flexShrink: 0 }}
+      >
         {label}
       </Label>
-      <div className="flex items-center gap-0.5">
+      <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
         <Button
           variant="outline"
           size="icon"
-          className="h-5 w-5 rounded-sm text-primary hover:bg-primary/10 hover:text-primary transition-colors"
+          style={{
+            height: 28,
+            width: 28,
+            borderRadius: 6,
+            flexShrink: 0,
+          }}
+          className="text-primary hover:bg-primary/10 hover:text-primary"
           onClick={handleIncrement}
           data-testid={`btn-increment-${testId}`}
         >
-          <Plus className="h-2.5 w-2.5" />
+          <Plus className="h-3 w-3" />
         </Button>
         <Input
           type="number"
@@ -422,7 +516,16 @@ function PeriodCounter({
           onChange={(e) => setLocal(e.target.value)}
           onBlur={handleBlur}
           data-testid={`input-${testId}`}
-          className="h-5 w-10 text-center text-[11px] px-0.5 hide-spin-button bg-transparent border-transparent hover:border-input focus-visible:border-input focus-visible:ring-1 focus-visible:ring-primary/30"
+          style={{
+            height: 28,
+            width: 52,
+            textAlign: "center",
+            fontSize: 13,
+            fontWeight: 600,
+            padding: "0 4px",
+            flexShrink: 0,
+          }}
+          className="hide-spin-button"
         />
       </div>
     </div>
