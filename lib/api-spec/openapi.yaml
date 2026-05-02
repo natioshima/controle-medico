@@ -3,13 +3,17 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Medical appointment control API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: attendances
+    description: Medical attendance records
+  - name: summary
+    description: Monthly summary and statistics
 paths:
   /healthz:
     get:
@@ -24,6 +28,121 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /attendances:
+    get:
+      operationId: listAttendances
+      tags: [attendances]
+      summary: List all attendance records
+      parameters:
+        - name: month
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+          description: Filter by month (1-12)
+        - name: year
+          in: query
+          schema:
+            type: integer
+          description: Filter by year
+      responses:
+        "200":
+          description: List of attendances
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Attendance"
+
+  /attendances/{date}/{period}:
+    put:
+      operationId: upsertAttendance
+      tags: [attendances]
+      summary: Create or update attendance for a day and period
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+          description: Date in YYYY-MM-DD format
+        - name: period
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [morning, afternoon]
+          description: Period of the day
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertAttendanceBody"
+      responses:
+        "200":
+          description: Updated attendance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attendance"
+
+  /summary:
+    get:
+      operationId: getMonthlySummary
+      tags: [summary]
+      summary: Get monthly summary statistics
+      parameters:
+        - name: month
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+          description: Month (1-12)
+        - name: year
+          in: query
+          required: true
+          schema:
+            type: integer
+          description: Year
+      responses:
+        "200":
+          description: Monthly summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthlySummary"
+
+  /attendances/export:
+    get:
+      operationId: exportAttendancesCsv
+      tags: [attendances]
+      summary: Export attendance records as CSV
+      parameters:
+        - name: month
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+        - name: year
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: CSV file
+          content:
+            text/csv:
+              schema:
+                type: string
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +153,82 @@ components:
       required:
         - status
 
+    Attendance:
+      type: object
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+          description: Date in YYYY-MM-DD format
+        period:
+          type: string
+          enum: [morning, afternoon]
+        patients:
+          type: integer
+          minimum: 0
+        exams:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - date
+        - period
+        - patients
+        - exams
+        - createdAt
+        - updatedAt
+
+    UpsertAttendanceBody:
+      type: object
+      properties:
+        patients:
+          type: integer
+          minimum: 0
+        exams:
+          type: integer
+          minimum: 0
+      required:
+        - patients
+        - exams
+
+    MonthlySummary:
+      type: object
+      properties:
+        month:
+          type: integer
+        year:
+          type: integer
+        totalPatients:
+          type: integer
+        totalExams:
+          type: integer
+        avgPatientsPerDay:
+          type: number
+        totalDays:
+          type: integer
+        totalMorningPatients:
+          type: integer
+        totalAfternoonPatients:
+          type: integer
+        totalMorningExams:
+          type: integer
+        totalAfternoonExams:
+          type: integer
+      required:
+        - month
+        - year
+        - totalPatients
+        - totalExams
+        - avgPatientsPerDay
+        - totalDays
+        - totalMorningPatients
+        - totalAfternoonPatients
+        - totalMorningExams
+        - totalAfternoonExams
